@@ -13,6 +13,8 @@ export interface AgentContextUsageData {
 export interface AgentContextUsagePresentation {
 	/** Accessible name for the host-owned trigger. */
 	triggerLabel: string;
+	/** Compact hover/focus label, e.g. "Context window: 12.5k / 512K (2%)". */
+	hoverLabel: string;
 	/** Decorative SVG; place inside the host's trigger without another wrapper. */
 	ring: ReactNode;
 	/** Popover body; the host owns the popover's positioning and interactions. */
@@ -28,7 +30,9 @@ export interface AgentContextUsageProps {
 
 /**
  * Desktop's context meter and details, composed into host-owned controls.
- * Produces no wrapper or trigger when usage/context metadata is unavailable.
+ * Produces no wrapper or trigger when the context window is unknown, but
+ * still renders an empty (0%) ring before the first request so the model's
+ * total capacity stays visible instead of disappearing until tokens arrive.
  */
 export function AgentContextUsage({
 	usage,
@@ -36,8 +40,8 @@ export function AgentContextUsage({
 	children,
 }: AgentContextUsageProps) {
 	const contextWindow = usage.contextWindow;
-	const totalTokens = usage.tokensIn + usage.tokensOut;
-	if (totalTokens <= 0 || !contextWindow || contextWindow <= 0) {
+	const totalTokens = Math.max(usage.tokensIn + usage.tokensOut, 0);
+	if (!contextWindow || contextWindow <= 0) {
 		return null;
 	}
 
@@ -64,6 +68,7 @@ export function AgentContextUsage({
 
 	return children({
 		triggerLabel: `Context window: ${totalTokens.toLocaleString()} of ${contextWindow.toLocaleString()} tokens used (${percent}%)`,
+		hoverLabel: `Context window: ${formatCompactTokens(totalTokens)} / ${formatCompactTokens(contextWindow)} (${percent}%)`,
 		ring: (
 			<svg
 				aria-hidden="true"

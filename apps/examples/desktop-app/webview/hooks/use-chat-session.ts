@@ -63,6 +63,7 @@ import {
 } from "@/lib/chat-schema";
 import { humanizeCloudSessionError } from "@/lib/cloud-session-error";
 import { appendCappedCommandOutput } from "@/lib/command-output";
+import { readCompactionActivity } from "@/lib/compaction-activity";
 import { desktopClient } from "@/lib/desktop-client";
 import { imageAttachmentMediaType } from "@/lib/image-attachments";
 import { formatRunError, HUB_INTERRUPTED_MESSAGE_KIND } from "@/lib/run-error";
@@ -489,9 +490,14 @@ function updateMessageById(
 }
 
 type SessionUsageSummary = {
+	/** Latest model request's input tokens (context-window pressure). */
 	tokensIn: number;
+	/** Latest model request's output tokens. */
 	tokensOut: number;
 	cacheReadTokens: number;
+	/** Session-wide totals across every request (consumed / generated). */
+	totalInputTokens: number;
+	totalOutputTokens: number;
 	totalCostUsd: number;
 };
 
@@ -505,7 +511,8 @@ type TurnCostTracker = {
  * Each assistant message contains metrics for one model request. The latest
  * request represents current context-window pressure; summing every request's
  * input would instead measure lifetime traffic and make the ring saturate even
- * after context compaction. Cost remains a session-wide sum.
+ * after context compaction. Cost and the totalInput/totalOutput totals remain
+ * session-wide sums (actual consumption, not context pressure).
  */
 function summarizeSessionUsage(
 	messages: ChatMessage[],
@@ -513,6 +520,8 @@ function summarizeSessionUsage(
 	let tokensIn: number | undefined;
 	let tokensOut: number | undefined;
 	let cacheReadTokens: number | undefined;
+	let totalInputTokens = 0;
+	let totalOutputTokens = 0;
 	let totalCostUsd = 0;
 	let hasCost = false;
 
@@ -528,6 +537,12 @@ function summarizeSessionUsage(
 			tokensOut = meta.outputTokens ?? 0;
 			cacheReadTokens = meta.cacheReadTokens ?? 0;
 		}
+		if (typeof meta.inputTokens === "number") {
+			totalInputTokens += meta.inputTokens;
+		}
+		if (typeof meta.outputTokens === "number") {
+			totalOutputTokens += meta.outputTokens;
+		}
 		if (typeof meta.totalCost === "number") {
 			totalCostUsd += meta.totalCost;
 			hasCost = true;
@@ -541,6 +556,8 @@ function summarizeSessionUsage(
 		tokensIn: tokensIn ?? 0,
 		tokensOut: tokensOut ?? 0,
 		cacheReadTokens: cacheReadTokens ?? 0,
+		totalInputTokens,
+		totalOutputTokens,
 		totalCostUsd,
 	};
 }
@@ -632,6 +649,10 @@ export function useChatSession(environmentId: string) {
 	const [tokensIn, setTokensIn] = useState(0);
 	const [tokensOut, setTokensOut] = useState(0);
 	const [cacheReadTokens, setCacheReadTokens] = useState(0);
+	// Session-wide totals (consumed / generated), distinct from the latest
+	// request's tokensIn/tokensOut above.
+	const [totalInputTokens, setTotalInputTokens] = useState(0);
+	const [totalOutputTokens, setTotalOutputTokens] = useState(0);
 	const [totalCostUsd, setTotalCostUsd] = useState(0);
 	const [fileDiffs, setFileDiffs] = useState<SessionFileDiff[]>([]);
 	const [diffSummary, setDiffSummary] =
@@ -752,6 +773,8 @@ export function useChatSession(environmentId: string) {
 	const persistedTokensIn = persistedUsage?.tokensIn;
 	const persistedTokensOut = persistedUsage?.tokensOut;
 	const persistedCacheReadTokens = persistedUsage?.cacheReadTokens;
+	const persistedTotalInputTokens = persistedUsage?.totalInputTokens;
+	const persistedTotalOutputTokens = persistedUsage?.totalOutputTokens;
 	const persistedTotalCostUsd = persistedUsage?.totalCostUsd;
 	// ---- Ref syncs ----
 
@@ -784,6 +807,8 @@ export function useChatSession(environmentId: string) {
 		setTokensIn(persistedTokensIn);
 		setTokensOut(persistedTokensOut);
 		setCacheReadTokens(persistedCacheReadTokens ?? 0);
+		setTotalInputTokens(persistedTotalInputTokens ?? 0);
+		setTotalOutputTokens(persistedTotalOutputTokens ?? 0);
 		// Move newly persisted spend out of the live ledger. Multiple queued turns
 		// may finish before their message metadata is hydrated, so this ledger is
 		// session-wide rather than tied only to the currently active turn.
@@ -801,6 +826,8 @@ export function useChatSession(environmentId: string) {
 		persistedTokensIn,
 		persistedTokensOut,
 		persistedCacheReadTokens,
+		persistedTotalInputTokens,
+		persistedTotalOutputTokens,
 		persistedTotalCostUsd,
 	]);
 	useEffect(() => {
@@ -908,6 +935,8 @@ export function useChatSession(environmentId: string) {
 		setTokensIn(0);
 		setTokensOut(0);
 		setCacheReadTokens(0);
+		setTotalInputTokens(0);
+		setTotalOutputTokens(0);
 		setTotalCostUsd(0);
 		setFileDiffs([]);
 		setDiffSummary(EMPTY_DIFF_SUMMARY);
@@ -2099,6 +2128,22 @@ export function useChatSession(environmentId: string) {
 								: null,
 						);
 					}
+					// Auto-compaction runs before the next model call, so without
+					// this the wait reads as "Thinking...". Name it, and flip the
+					// composer into its compacting state (as /compact already
+					// does) so the placeholder says "Compacting...".
+					const compactionActivity = readCompactionActivity(parsed.metadata);
+					if (compactionActivity) {
+						if (compactionActivity.phase === "started") {
+							setActivityLabel(compactionActivity.label);
+							setCompactionSessionId(payload.sessionId);
+						} else {
+							setActivityLabel(null);
+							setCompactionSessionId((current) =>
+								current === payload.sessionId ? null : current,
+							);
+						}
+					}
 				} catch {
 					// Unstructured logs carry no level; nothing to remember.
 				}
@@ -2120,6 +2165,12 @@ export function useChatSession(environmentId: string) {
 				}
 				if (typeof usage.cacheReadTokens === "number") {
 					setCacheReadTokens(usage.cacheReadTokens);
+				}
+				if (typeof usage.totalInputTokens === "number") {
+					setTotalInputTokens(usage.totalInputTokens);
+				}
+				if (typeof usage.totalOutputTokens === "number") {
+					setTotalOutputTokens(usage.totalOutputTokens);
 				}
 				const cost = usage.cost;
 				if (typeof cost === "number") {
@@ -4404,6 +4455,8 @@ export function useChatSession(environmentId: string) {
 			tokensIn,
 			tokensOut,
 			cacheReadTokens,
+			totalInputTokens,
+			totalOutputTokens,
 			totalCostUsd,
 			additions: diffSummary.additions,
 			deletions: diffSummary.deletions,
@@ -4414,6 +4467,8 @@ export function useChatSession(environmentId: string) {
 			tokensIn,
 			tokensOut,
 			cacheReadTokens,
+			totalInputTokens,
+			totalOutputTokens,
 			totalCostUsd,
 			toolCalls,
 		],
