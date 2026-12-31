@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -99,16 +99,26 @@ function buttonWithText(text: string, rootNode: ParentNode = container) {
 	return button as HTMLButtonElement;
 }
 
-async function switchToProjectSort(): Promise<void> {
-	// The sort control is a direct toggle: one click flips to project mode.
+async function switchToTimeSort(): Promise<void> {
+	// Project grouping is the default; the sort control is a direct toggle,
+	// so one click flips to the flat time-sorted list.
 	await click(
-		container.querySelector('[aria-label="Sort sessions: Time"]') as Element,
+		container.querySelector('[aria-label="Sort sessions: Project"]') as Element,
 	);
 	await vi.waitFor(() => {
 		expect(
-			container.querySelector('[aria-label="Sort sessions: Project"]'),
+			container.querySelector('[aria-label="Sort sessions: Time"]'),
 		).not.toBeNull();
 	});
+}
+
+function makeChatThread(index: number): SessionThread {
+	return {
+		...makeThread("chat", index),
+		title: `Chat session ${index}`,
+		codebase: "Chat",
+		workspacePath: "/home/host/.cline/data/workspaces/chat",
+	};
 }
 
 function sessionIsVisible(title: string): boolean {
@@ -302,6 +312,11 @@ describe("AgentSidebar session organization", () => {
 			);
 		});
 
+		// The flat time view is where Pinned/Scheduled/Tasks sections show
+		// these rows individually (project view folds runs into schedule
+		// groups inside their project).
+		await switchToTimeSort();
+
 		// The clock marks scheduled rows inline; a pinned scheduled session
 		// shows both indicators at once.
 		expect(
@@ -337,7 +352,7 @@ describe("AgentSidebar session organization", () => {
 			sessionRow("alpha session 3").querySelector('[aria-label="Scheduled"]'),
 		).toBeNull();
 
-		// The default time view groups these rows under category sections.
+		// The time view groups these rows under category sections.
 		expect(buttonWithText("Pinned")).toBeDefined();
 		expect(buttonWithText("Scheduled")).toBeDefined();
 		expect(buttonWithText("Tasks")).toBeDefined();
@@ -374,6 +389,8 @@ describe("AgentSidebar session organization", () => {
 				</SidebarProvider>,
 			);
 		});
+
+		await switchToTimeSort();
 
 		// One header per schedule, named after the schedule rather than the
 		// prompt, with the run count; the runs themselves start collapsed.
@@ -455,7 +472,7 @@ describe("AgentSidebar session organization", () => {
 		expect(sessionIsVisible("Run 2")).toBe(true);
 	});
 
-	it("groups scheduled runs inside their project when sorted by project", async () => {
+	it("groups scheduled runs inside their project by default", async () => {
 		const run = (index: number) => ({
 			...makeThread("alpha", index),
 			isScheduled: true,
@@ -482,8 +499,6 @@ describe("AgentSidebar session organization", () => {
 				</SidebarProvider>,
 			);
 		});
-		await switchToProjectSort();
-
 		const header = sessionRow("Daily date report");
 		expect(header.textContent).toContain("2 runs");
 		expect(sessionIsVisible("alpha session 3")).toBe(true);
@@ -492,7 +507,7 @@ describe("AgentSidebar session organization", () => {
 		expect(sessionIsVisible("Run 2")).toBe(true);
 	});
 
-	it("defaults to Pinned, Scheduled, and Tasks sections sorted by time", async () => {
+	it("shows Pinned, Scheduled, and Tasks sections in time sort", async () => {
 		const pinned = { ...makeThread("alpha", 1), pinned: true };
 		const scheduled = { ...makeThread("beta", 1), isScheduled: true };
 		const regular = makeThread("gamma", 1);
@@ -515,6 +530,8 @@ describe("AgentSidebar session organization", () => {
 				</SidebarProvider>,
 			);
 		});
+
+		await switchToTimeSort();
 
 		// Sections appear in Pinned, Scheduled, Tasks order.
 		const pinnedHeader = buttonWithText("Pinned");
@@ -626,7 +643,7 @@ describe("AgentSidebar session organization", () => {
 		}
 	});
 
-	it("pins sessions to the top of their project group in project sort", async () => {
+	it("pins sessions to the top of their project group by default", async () => {
 		const pinned = { ...makeThread("alpha", 3), pinned: true };
 		const threads = [makeThread("alpha", 1), makeThread("alpha", 2), pinned];
 
@@ -645,8 +662,6 @@ describe("AgentSidebar session organization", () => {
 				</SidebarProvider>,
 			);
 		});
-
-		await switchToProjectSort();
 
 		// The pinned session leads its project group despite being the oldest
 		// entry in history order, and carries the pin icon inline; project
@@ -878,8 +893,11 @@ describe("AgentSidebar session organization", () => {
 		);
 	});
 
-	it("defaults to a time-sorted list and groups by project after switching sort", async () => {
+	it("defaults to project groups with pure chat in a Sessions group below them", async () => {
 		const threads = [
+			// Pure chat is newest in history order, yet must sink below projects.
+			makeChatThread(1),
+			makeChatThread(2),
 			...Array.from({ length: 35 }, (_, index) =>
 				makeThread("alpha", index + 1),
 			),
@@ -910,34 +928,44 @@ describe("AgentSidebar session organization", () => {
 			);
 		});
 
-		// The default view is a flat time-sorted list showing the first page
-		// of 30 rows.
+		// The default view groups by project, one first page of 30 per
+		// project, with the no-project Sessions group below them.
 		expect(
-			container.querySelector('[aria-label="Sort sessions: Time"]'),
+			container.querySelector('[aria-label="Sort sessions: Project"]'),
 		).not.toBeNull();
-		expect(sessionIsVisible("alpha session 30")).toBe(true);
-		expect(sessionIsVisible("alpha session 31")).toBe(false);
-		expect(sessionIsVisible("beta session 1")).toBe(false);
-
-		// The first page grows purely from already-loaded sessions (70 loaded,
-		// 60 requested), so no history fetch is needed.
-		await click(buttonWithText("Show more"));
-		expect(sessionIsVisible("alpha session 31")).toBe(true);
-		expect(loadMoreSessions).not.toHaveBeenCalled();
-		expect(loadOlderSessions).not.toHaveBeenCalled();
-
-		await switchToProjectSort();
 		expect(container.textContent).toContain("alpha");
 		expect(container.textContent).toContain("beta");
+		expect(sessionIsVisible("alpha session 30")).toBe(true);
+		expect(sessionIsVisible("alpha session 31")).toBe(false);
 		expect(sessionIsVisible("beta session 30")).toBe(true);
 		expect(sessionIsVisible("beta session 31")).toBe(false);
-		expect(sessionIsVisible("alpha session 31")).toBe(false);
+		expect(sessionIsVisible("Chat session 1")).toBe(true);
+		expect(
+			buttonWithText("beta").compareDocumentPosition(
+				buttonWithText("Sessions"),
+			) & Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
 
 		// Expanding one project leaves the others' pagination untouched.
 		await click(buttonWithText("Show more in alpha"));
 		expect(sessionIsVisible("alpha session 31")).toBe(true);
 		expect(sessionIsVisible("beta session 31")).toBe(false);
 		expect(loadMoreSessions).not.toHaveBeenCalled();
+
+		// Time sort is the flat recency escape hatch: one first page of 30,
+		// which the two newest chat sessions eat into first.
+		await switchToTimeSort();
+		expect(sessionIsVisible("alpha session 28")).toBe(true);
+		expect(sessionIsVisible("alpha session 29")).toBe(false);
+		expect(sessionIsVisible("beta session 1")).toBe(false);
+
+		// The first page grows purely from already-loaded sessions, so no
+		// history fetch is needed.
+		await click(buttonWithText("Show more"));
+		expect(sessionIsVisible("alpha session 29")).toBe(true);
+		expect(loadMoreSessions).not.toHaveBeenCalled();
+
+		expect(loadOlderSessions).not.toHaveBeenCalled();
 
 		// The trailing Show more button grows the loaded history window.
 		const globalShowMore = [
@@ -948,6 +976,35 @@ describe("AgentSidebar session organization", () => {
 		expect(loadOlderSessions).toHaveBeenCalledOnce();
 	});
 
+	it("keeps pure chat under Sessions and reopens its group when a chat session is opened", async () => {
+		const threads = [makeChatThread(1), makeThread("alpha", 1)];
+		const renderSidebar = async (activeSessionId: string | null) => {
+			await act(async () => {
+				root.render(
+					<SidebarProvider>
+						<AgentSidebar
+							activeSessionId={activeSessionId}
+							onHome={vi.fn()}
+							onSettingsSectionChange={vi.fn()}
+							sessionHistory={makeSessionHistory(threads, vi.fn())}
+							setView={vi.fn()}
+							settingsSection="General"
+							view="chat"
+						/>
+					</SidebarProvider>,
+				);
+			});
+		};
+		await renderSidebar(null);
+		// The chat group sits below the project group and can be collapsed.
+		expect(sessionIsVisible("Chat session 1")).toBe(true);
+		await click(buttonWithText("Sessions"));
+		expect(sessionIsVisible("Chat session 1")).toBe(false);
+		expect(sessionIsVisible("alpha session 1")).toBe(true);
+		// Opening the chat session from elsewhere reopens its group.
+		await renderSidebar("chat-1");
+		expect(sessionIsVisible("Chat session 1")).toBe(true);
+	});
 	it("shows the signed-in account and active organization in the footer", async () => {
 		invoke.mockResolvedValue(signedInUser);
 

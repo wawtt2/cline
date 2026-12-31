@@ -3613,7 +3613,7 @@ describe("ChatInputBar token ring", () => {
 		return container.querySelector<HTMLButtonElement>("#token-usage");
 	};
 
-	it("waits for token usage and model context metadata", async () => {
+	it("waits only for model context metadata, not token usage", async () => {
 		expect(
 			await renderTokenUsage({
 				toolCalls: 0,
@@ -3621,6 +3621,15 @@ describe("ChatInputBar token ring", () => {
 				tokensOut: 0,
 			}),
 		).toBeNull();
+		// Before the first request there is no usage yet, but the ring must
+		// still show so the model's total capacity (512K) is discoverable.
+		const empty = await renderTokenUsage(
+			{ toolCalls: 0, tokensIn: 0, tokensOut: 0 },
+			512_000,
+		);
+		expect(empty?.getAttribute("aria-label")).toBe(
+			"Context window: 0 of 512,000 tokens used (0%)",
+		);
 		const outputOnly = await renderTokenUsage(
 			{
 				toolCalls: 0,
@@ -3634,7 +3643,58 @@ describe("ChatInputBar token ring", () => {
 		);
 	});
 
-	it("fills from input and output and sits immediately after the workspace selector", async () => {
+	it("shows session input, output, and total next to the ring", async () => {
+		const trigger = await renderTokenUsage(
+			{
+				toolCalls: 0,
+				tokensIn: 1000,
+				tokensOut: 500,
+				totalInputTokens: 25_000,
+				totalOutputTokens: 1_200,
+			},
+			2000,
+		);
+		// The ring still tracks the latest request (75%), while the fixed
+		// readout next to it tracks session-wide consumption.
+		expect(trigger?.getAttribute("aria-label")).toBe(
+			"Context window: 1,500 of 2,000 tokens used (75%)",
+		);
+		const readout = trigger?.nextElementSibling;
+		expect(readout?.textContent).toBe("↑25k ↓1.2k · 26k");
+		expect(readout?.getAttribute("title")).toBe(
+			"Session total: 25,000 input + 1,200 output = 26,200 tokens",
+		);
+	});
+
+	it("hides the session total readout before any usage arrives", async () => {
+		const trigger = await renderTokenUsage(
+			{ toolCalls: 0, tokensIn: 0, tokensOut: 0 },
+			512_000,
+		);
+		expect(trigger?.nextElementSibling).toBeNull();
+	});
+
+	it("shows the context total on focus/hover", async () => {
+		vi.stubGlobal(
+			"ResizeObserver",
+			class {
+				observe() {}
+				unobserve() {}
+				disconnect() {}
+			},
+		);
+		const trigger = await renderTokenUsage(
+			{ toolCalls: 0, tokensIn: 64_000, tokensOut: 0 },
+			512_000,
+		);
+		await act(async () => {
+			trigger?.focus();
+		});
+		const tooltip = document.querySelector('[role="tooltip"]');
+		expect(tooltip?.textContent).toBe("Context window: 64k / 512k (13%)");
+	});
+
+	it("fills from input and output and sits immediately after the thinking level selector", async () => {
 		const trigger = await renderTokenUsage(
 			{
 				toolCalls: 0,
@@ -3660,22 +3720,12 @@ describe("ChatInputBar token ring", () => {
 			Number(progressCircle?.getAttribute("stroke-dashoffset")),
 		).toBeCloseTo(circumference * 0.25);
 
-		if (!trigger?.parentElement) {
-			throw new Error("Expected token usage trigger group");
-		}
-		const usageGroup = trigger.parentElement;
-		const workspaceSelector = usageGroup.querySelector("#git-branch-btn");
-		if (!workspaceSelector) {
-			throw new Error("Expected workspace selector in token usage group");
-		}
-		expect(usageGroup.classList.contains("gap-0")).toBe(true);
-		expect(usageGroup.contains(workspaceSelector)).toBe(true);
-		expect(
-			Boolean(
-				trigger.compareDocumentPosition(workspaceSelector) &
-					Node.DOCUMENT_POSITION_PRECEDING,
-			),
-		).toBe(true);
+		// The ring is the thinking level's immediate next sibling, so it
+		// stays next to the low/high control instead of the far-right
+		// workspace selector.
+		expect(trigger?.previousElementSibling?.getAttribute("aria-label")).toBe(
+			"Thinking level",
+		);
 	});
 
 	it("changes the ring from primary to orange at 50% and red at 75%", async () => {

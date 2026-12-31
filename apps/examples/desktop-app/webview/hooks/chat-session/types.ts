@@ -50,6 +50,12 @@ export type ChatUsageEvent = {
 	cacheReadTokens?: number;
 	/** Cost of the latest model request. */
 	cost?: number;
+	/** Session-wide input total across every request so far. */
+	totalInputTokens?: number;
+	/** Session-wide output total across every request so far. */
+	totalOutputTokens?: number;
+	/** Session-wide cost total across every request so far. */
+	totalCost?: number;
 };
 
 export type ToolCallStartEvent = {

@@ -4446,18 +4446,88 @@ describe("useChatSession", () => {
 					outputTokens: 700,
 					cacheReadTokens: 4_000,
 					cost: 0.02,
+					totalInputTokens: 25_000,
+					totalOutputTokens: 1_200,
 				}),
 				ts: Date.now(),
 				index: 2,
 			});
 		});
 
+		// Latest-request tokens feed the context ring; the totals are the
+		// session-wide consumption (input + output), independent of it.
 		expect(current.summary).toMatchObject({
 			tokensIn: 13_000,
 			tokensOut: 700,
 			cacheReadTokens: 4_000,
+			totalInputTokens: 25_000,
+			totalOutputTokens: 1_200,
 		});
 		expect(current.summary.totalCostUsd).toBeCloseTo(0.03);
+	});
+
+	it("names auto-compaction instead of Thinking while it runs", async () => {
+		const reply = deferred<{ ok: boolean }>();
+		const requested = deferred<void>();
+		invokeMock.mockImplementation(
+			async (command: string, args?: Record<string, unknown>) => {
+				if (command === "get_process_context") {
+					return { cwd: "/workspace/cline", workspaceRoot: "/workspace/cline" };
+				}
+				if (command === "chat_session_command") {
+					const request = args?.request as
+						| { action?: string; config?: { sessionId?: string } }
+						| undefined;
+					if (request?.action === "start") {
+						return { sessionId: request.config?.sessionId };
+					}
+					if (request?.action === "send") {
+						requested.resolve();
+						return reply.promise;
+					}
+				}
+				return [];
+			},
+		);
+
+		let pending!: Promise<boolean>;
+		await act(async () => {
+			pending = current.sendPrompt("Long conversation");
+			await requested.promise;
+		});
+		expect(current.status).toBe("starting");
+		const chatEventHandler = subscribeMock.mock.calls.find(
+			([eventName]) => eventName === "chat_event",
+		)?.[1] as ((payload: unknown) => void) | undefined;
+		let eventIndex = 0;
+		const emitCoreLog = (metadata: Record<string, unknown>) =>
+			chatEventHandler?.({
+				sessionId: current.sessionId,
+				stream: "chat_core_log",
+				chunk: JSON.stringify({
+					level: "info",
+					message: "auto-compacting",
+					metadata,
+				}),
+				ts: Date.now(),
+				index: ++eventIndex,
+			});
+
+		await act(async () => {
+			emitCoreLog({ kind: "auto_compaction", phase: "started" });
+		});
+		expect(current.activityLabel).toBe("Auto-compacting context...");
+		expect(current.isCompacting).toBe(true);
+
+		await act(async () => {
+			emitCoreLog({ kind: "auto_compaction", phase: "completed" });
+		});
+		expect(current.activityLabel).toBeNull();
+		expect(current.isCompacting).toBe(false);
+		await act(async () => {
+			reply.resolve({ ok: true });
+			await pending;
+		});
 	});
 
 	it("keeps a queued prompt's user bubble when the preceding blocking send resolves after it starts", async () => {

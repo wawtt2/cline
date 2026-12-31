@@ -17,11 +17,14 @@ export type SidebarSortMode = "time" | "project";
 
 export function readSidebarSortModeFromWindow(): SidebarSortMode {
 	if (typeof window === "undefined") {
-		return "time";
+		return "project";
 	}
-	return window.localStorage.getItem(SIDEBAR_SORT_STORAGE_KEY) === "project"
-		? "project"
-		: "time";
+	// Project grouping is the default: people think about sessions by the
+	// codebase they belong to, not as one global recency feed. Only an
+	// explicit "time" choice (or a stored value from that era) opts out.
+	return window.localStorage.getItem(SIDEBAR_SORT_STORAGE_KEY) === "time"
+		? "time"
+		: "project";
 }
 
 export function writeSidebarSortModeToWindow(value: SidebarSortMode): void {
@@ -33,10 +36,24 @@ export function writeSidebarSortModeToWindow(value: SidebarSortMode): void {
 
 export type SidebarProjectGroup = {
 	id: string;
+	/** "project" groups a real workspace; "chat" collects pure chat sessions
+	 *  with no project (the chat workspace or no recorded path at all). */
+	kind: "project" | "chat";
 	label: string;
 	workspacePath: string;
 	threads: SessionThread[];
 };
+
+/** Group id for every session that has no project, whatever its path form. */
+export const CHAT_PROJECT_ID = "__chat__";
+
+/** Stable project-group id for a workspace path, shared by grouping and by
+ *  the sidebar's "reveal the active session's group" bookkeeping. */
+export function sidebarProjectGroupId(workspacePath: string): string {
+	const trimmed = workspacePath.trim();
+	if (!trimmed || isChatWorkspacePath(trimmed)) return CHAT_PROJECT_ID;
+	return normalizeWorkspacePath(trimmed);
+}
 
 export function workspaceDisplayName(path: string): string {
 	if (isChatWorkspacePath(path)) return "Chat";
@@ -77,22 +94,38 @@ export function groupThreadsByProject(
 	>();
 	for (const thread of threads) {
 		const workspacePath = thread.workspacePath.trim();
-		const projectId = normalizeWorkspacePath(workspacePath) || "__other__";
+		const projectId = sidebarProjectGroupId(workspacePath);
 		const current = groups.get(projectId);
 		if (current) current.threads.push(thread);
 		else groups.set(projectId, { workspacePath, threads: [thread] });
 	}
-	const workspacePaths = [...groups.values()].map(
-		(group) => group.workspacePath,
-	);
-	return [...groups.entries()].map(([id, group]) => ({
-		id,
-		label: isChatWorkspacePath(group.workspacePath)
-			? "Chat"
-			: uniqueWorkspaceLabel(group.workspacePath, workspacePaths),
-		workspacePath: group.workspacePath,
-		threads: group.threads,
-	}));
+	// Real projects keep first-occurrence (most-recently-active) order.
+	// The no-project chat bucket always sinks to the bottom: pure chat is
+	// the fallback, not a project, and it should never interleave with or
+	// outrank a real codebase just because it was used most recently.
+	const workspacePaths = [...groups.values()].map((g) => g.workspacePath);
+	const projectGroups: SidebarProjectGroup[] = [];
+	let chatGroup: SidebarProjectGroup | undefined;
+	for (const [id, group] of groups) {
+		if (id === CHAT_PROJECT_ID) {
+			chatGroup = {
+				id,
+				kind: "chat",
+				label: "Sessions",
+				workspacePath: group.workspacePath,
+				threads: group.threads,
+			};
+			continue;
+		}
+		projectGroups.push({
+			id,
+			kind: "project",
+			label: uniqueWorkspaceLabel(group.workspacePath, workspacePaths),
+			workspacePath: group.workspacePath,
+			threads: group.threads,
+		});
+	}
+	return chatGroup ? [...projectGroups, chatGroup] : projectGroups;
 }
 
 export type SidebarScheduleGroup = {

@@ -46,6 +46,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useWorkspace } from "@/contexts/workspace-context";
 import type { PromptInQueue } from "@/hooks/chat-session/types";
 import { useFeatureFlags } from "@/hooks/use-feature-flags";
+import { formatTokenCount } from "@/hooks/use-session-history";
 import { toast } from "@/hooks/use-toast";
 import type { ChatSessionConfig, ChatSessionStatus } from "@/lib/chat-schema";
 import { isClineManagedProvider } from "@/lib/cline-provider-stage";
@@ -372,9 +373,13 @@ type ChatInputBarProps = {
 	onOpenLocalModels?: () => void;
 	summary: {
 		toolCalls: number;
+		/** Latest request's tokens (context-window pressure, for the ring). */
 		tokensIn: number;
 		tokensOut: number;
 		cacheReadTokens?: number;
+		/** Session-wide totals across every request (actual consumption). */
+		totalInputTokens?: number;
+		totalOutputTokens?: number;
 		totalCostUsd?: number;
 	};
 };
@@ -536,6 +541,17 @@ function ChatInputBarImpl({
 				.join(" / "),
 		[cloudBranch, repoUrl],
 	);
+	// Session-wide consumption, shown next to the context ring (which tracks
+	// only the latest request's context pressure). Three numbers: input and
+	// output are distinct cost drivers, and the total is the at-a-glance
+	// "how much has this session burned" figure.
+	const sessionTotalInput = summary.totalInputTokens ?? 0;
+	const sessionTotalOutput = summary.totalOutputTokens ?? 0;
+	const sessionTotalTokens = sessionTotalInput + sessionTotalOutput;
+	const sessionTotalLabel =
+		sessionTotalTokens > 0
+			? `Session total: ${sessionTotalInput.toLocaleString()} input + ${sessionTotalOutput.toLocaleString()} output = ${sessionTotalTokens.toLocaleString()} tokens`
+			: undefined;
 	const [imageCapability, setImageCapability] = useState<{
 		provider: string;
 		model: string;
@@ -1751,6 +1767,31 @@ function ChatInputBarImpl({
 							))}
 						</SelectContent>
 					</Select>
+					{/* Context ring sits immediately right of the thinking level so
+					    the model's capacity/usage is visible next to the model
+					    controls, even before the first request (empty 0% ring). */}
+					<TokenUsageRing
+						usage={{
+							contextWindow: modelContextWindow,
+							tokensIn: summary.tokensIn,
+							tokensOut: summary.tokensOut,
+							cacheReadTokens: summary.cacheReadTokens ?? 0,
+							totalCost: summary.totalCostUsd,
+						}}
+					/>
+					{sessionTotalLabel ? (
+						<span
+							className="shrink-0 text-[11px] tabular-nums text-muted-foreground group-data-[compact]/composer:hidden"
+							title={sessionTotalLabel}
+						>
+							↑{formatTokenCount(sessionTotalInput) ?? "0"} ↓
+							{formatTokenCount(sessionTotalOutput) ?? "0"}
+							<span className="text-muted-foreground/60">
+								{" "}
+								· {formatTokenCount(sessionTotalTokens) ?? "0"}
+							</span>
+						</span>
+					) : null}
 					{/* The chip controls this computer's runtime, which SSH sessions don't use. */}
 					{executionTarget !== "cloud" &&
 					environmentId === LOCAL_WORKSPACE_ENVIRONMENT_ID &&
@@ -1792,15 +1833,6 @@ function ChatInputBarImpl({
 									/>
 								)}
 							</div>
-							<TokenUsageRing
-								usage={{
-									contextWindow: modelContextWindow,
-									tokensIn: summary.tokensIn,
-									tokensOut: summary.tokensOut,
-									cacheReadTokens: summary.cacheReadTokens ?? 0,
-									totalCost: summary.totalCostUsd,
-								}}
-							/>
 						</div>
 					) : null}
 				</AgentComposerSettingsEnd>

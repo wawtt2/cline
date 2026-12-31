@@ -57,12 +57,26 @@ describe("sidebar session organization", () => {
 		);
 	});
 
-	it("labels chat workspace groups as Chat", () => {
-		const path = "/home/host/.cline/data/workspaces/chat";
-		expect(workspaceDisplayName(path)).toBe("Chat");
-		expect(groupThreadsByProject([thread("temp", path)])[0]?.label).toBe(
-			"Chat",
-		);
+	it("puts pure chat sessions in a Sessions group below every project", () => {
+		const chatPath = "/home/host/.cline/data/workspaces/chat";
+		const groups = groupThreadsByProject([
+			// Chat is newest here; it must still sink below real projects.
+			thread("chat-1", chatPath),
+			thread("alpha-1", "/work/acme/repo"),
+			thread("chat-2", ""),
+			thread("beta-1", "/work/other/repo"),
+		]);
+		expect(groups.map((group) => [group.kind, group.label])).toEqual([
+			["project", "acme/repo"],
+			["project", "other/repo"],
+			["chat", "Sessions"],
+		]);
+		// Chat-workspace and path-less sessions merge into the one chat group.
+		expect(groups.at(-1)?.threads.map((item) => item.id)).toEqual([
+			"chat-1",
+			"chat-2",
+		]);
+		expect(workspaceDisplayName(chatPath)).toBe("Chat");
 	});
 
 	it("folds scheduled runs into one group per schedule at the newest run's position", () => {
@@ -150,7 +164,9 @@ describe("sidebar session organization", () => {
 				startedAt: "2026-08-31T19:31:40.834Z",
 			}),
 		);
-		expect(dated).toMatch(/Aug 31/);
+		// Locale-dependent (en: "Aug 31", zh-CN: "9月1日"); pin the time,
+		// which is the locale-independent part of the fallback label.
+		expect(dated).toContain("3:31");
 		expect(dated).not.toBe("Run");
 		expect(scheduleRunLabel(thread("c", "/ws", { isScheduled: true }))).toBe(
 			"Run",
@@ -163,10 +179,10 @@ describe("sidebar sort mode persistence", () => {
 		window.localStorage.clear();
 	});
 
-	it("defaults to time and falls back to time for unknown values", () => {
-		expect(readSidebarSortModeFromWindow()).toBe("time");
+	it("defaults to project grouping and falls back to it for unknown values", () => {
+		expect(readSidebarSortModeFromWindow()).toBe("project");
 		window.localStorage.setItem(SIDEBAR_SORT_STORAGE_KEY, "bogus");
-		expect(readSidebarSortModeFromWindow()).toBe("time");
+		expect(readSidebarSortModeFromWindow()).toBe("project");
 	});
 
 	it("round-trips the chosen mode through localStorage", () => {

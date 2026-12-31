@@ -124,6 +124,7 @@ import {
 	type SidebarSortMode,
 	scheduleGroupKey,
 	scheduleRunLabel,
+	sidebarProjectGroupId,
 	workspaceDisplayName,
 	writeSidebarSortModeToWindow,
 } from "@/lib/sidebar-session-organization";
@@ -385,7 +386,7 @@ export function AgentSidebar({
 	const activeThread = activeSessionId ?? "";
 	const [filter, setFilter] = useState<FilterOption>("All");
 	const [sourceFilter, setSourceFilter] = useState(ALL_SESSION_SOURCES);
-	const [sortMode, setSortMode] = useState<SidebarSortMode>("time");
+	const [sortMode, setSortMode] = useState<SidebarSortMode>("project");
 	// Read after mount: the page is pre-rendered with the default, so reading
 	// localStorage during the first render would mismatch the server HTML.
 	useEffect(() => {
@@ -651,6 +652,24 @@ export function AgentSidebar({
 			return next;
 		});
 	}, [activeThread, activeScheduleGroupId]);
+	// Same reveal rule as schedule groups: opening a session drops the
+	// stored collapse for its project group, so a session opened elsewhere
+	// is visible even if its group was collapsed earlier. Keyed on the
+	// session and group ids so a history refresh doesn't undo a collapse
+	// made while the session is open.
+	const activeProjectGroupId = useMemo(() => {
+		const thread = threads.find((t) => t.id === activeThread);
+		return thread ? sidebarProjectGroupId(thread.workspacePath) : null;
+	}, [activeThread, threads]);
+	useEffect(() => {
+		if (!activeThread || !activeProjectGroupId) return;
+		setCollapsedProjects((current) => {
+			if (!current.has(activeProjectGroupId)) return current;
+			const next = new Set(current);
+			next.delete(activeProjectGroupId);
+			return next;
+		});
+	}, [activeThread, activeProjectGroupId]);
 	const isScheduleGroupExpanded = useCallback(
 		(group: SidebarScheduleGroup) =>
 			scheduleGroupExpanded.get(group.id) ??
@@ -1222,6 +1241,7 @@ export function AgentSidebar({
 													);
 													return (
 														<ProjectSection
+															count={project.threads.length}
 															collapsed={collapsedProjects.has(project.id)}
 															key={project.id}
 															label={project.label}
@@ -1453,11 +1473,13 @@ function CategorySection({
 
 function ProjectSection({
 	label,
+	count,
 	collapsed,
 	onToggle,
 	children,
 }: {
 	label: string;
+	count: number;
 	collapsed: boolean;
 	onToggle: () => void;
 	children: ReactNode;
@@ -1478,6 +1500,9 @@ function ProjectSection({
 					)}
 				/>
 				<span className="block min-w-0 truncate">{label}</span>
+				<span className="ml-auto pr-1 text-xs tabular-nums text-muted-foreground">
+					{count}
+				</span>
 			</button>
 			{!collapsed ? <div className="pl-3">{children}</div> : null}
 		</div>

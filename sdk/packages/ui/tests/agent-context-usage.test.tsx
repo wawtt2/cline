@@ -16,9 +16,9 @@ const usage: AgentContextUsageData = {
 function render(data = usage, costLabel?: ReactNode) {
 	return renderToStaticMarkup(
 		<AgentContextUsage costLabel={costLabel} usage={data}>
-			{({ triggerLabel, ring, details }) => (
+			{({ triggerLabel, hoverLabel, ring, details }) => (
 				<>
-					<button aria-label={triggerLabel} type="button">
+					<button aria-label={triggerLabel} title={hoverLabel} type="button">
 						{ring}
 					</button>
 					{details}
@@ -29,11 +29,10 @@ function render(data = usage, costLabel?: ReactNode) {
 }
 
 describe("AgentContextUsage", () => {
-	it("does not mount host controls until context and token usage exist", () => {
+	it("does not mount host controls when the context window is unknown", () => {
 		for (const data of [
 			{ ...usage, contextWindow: undefined },
 			{ ...usage, contextWindow: 0 },
-			{ ...usage, tokensIn: 0, tokensOut: 0 },
 		]) {
 			const children = vi.fn(() => <button type="button">Usage</button>);
 			expect(
@@ -43,6 +42,15 @@ describe("AgentContextUsage", () => {
 			).toBe("");
 			expect(children).not.toHaveBeenCalled();
 		}
+	});
+
+	it("renders an empty ring before the first request so the capacity stays visible", () => {
+		const markup = render({ ...usage, tokensIn: 0, tokensOut: 0 });
+		expect(markup).toContain(
+			'aria-label="Context window: 0 of 2,000 tokens used (0%)"',
+		);
+		expect(markup).toContain('title="Context window: 0 / 2k (0%)"');
+		expect(markup).toContain('stroke-dashoffset="53.40707511102649"');
 	});
 
 	it.each([
@@ -61,6 +69,7 @@ describe("AgentContextUsage", () => {
 			'aria-label="Context window: 1,500 of 2,000 tokens used (75%)"',
 		);
 		expect(markup).toContain("1.5k / 2k (75%)");
+		expect(markup).toContain('title="Context window: 1.5k / 2k (75%)"');
 		expect(markup).toContain("$0.014");
 		expect(markup).toContain(
 			'data-token-kind="uncached-input" style="width:37.5%"',
