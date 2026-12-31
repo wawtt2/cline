@@ -14,12 +14,15 @@ import Ansi from "ansi-to-react";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { memo, useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useLocale } from "@/contexts/locale-context";
 import {
 	type ChatMessage,
 	type ChatMessageImage,
 	ChatMessageImageSchema,
 } from "@/lib/chat-schema";
 import { appendCappedCommandOutput } from "@/lib/command-output";
+import { en, zhCN } from "@/lib/i18n-ext/chat-sessions";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
 import { cn } from "@/lib/utils";
 import { MemoizedMarkdown } from "../../../ui/markdown";
 import { IS_DEBUG, STREAMING_TITLE_CLASS } from "./constants";
@@ -77,6 +80,8 @@ const ToolCallRow = memo(function ToolCallRow({
 	onExpandImage?: (image: ChatMessageImage) => void;
 	onProceedWhileRunning?: ProceedWhileRunningHandler;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const { payload, toolName, inProgress, summary } =
 		buildToolPresentation(message);
 	// A missing result can outlive its run. Only gate the running display;
@@ -96,10 +101,10 @@ const ToolCallRow = memo(function ToolCallRow({
 		? [
 				{
 					text: inProgress
-						? "Completing scheduled task"
+						? te("chatSessions.tool.completingScheduled")
 						: payload?.isError
-							? "Scheduled task failed"
-							: "Scheduled task completed",
+							? te("chatSessions.tool.scheduledFailed")
+							: te("chatSessions.tool.scheduledCompleted"),
 				},
 			]
 		: summary.labelParts;
@@ -188,12 +193,12 @@ const ToolCallRow = memo(function ToolCallRow({
 			setProceedError(
 				error instanceof Error
 					? error.message
-					: "Could not detach the running command.",
+					: te("chatSessions.tool.detachError"),
 			);
 		} finally {
 			setIsProceeding(false);
 		}
-	}, [isProceeding, onProceedWhileRunning, toolCallId, toolSessionId]);
+	}, [isProceeding, onProceedWhileRunning, te, toolCallId, toolSessionId]);
 
 	const hasError = Boolean(payload?.isError);
 	const Icon = getToolNameIcon(toolName);
@@ -322,7 +327,7 @@ const ToolCallRow = memo(function ToolCallRow({
 				{inputPreview ? (
 					<div className="space-y-1">
 						<div className="text-[11px] uppercase tracking-wide text-muted-foreground/80">
-							Input
+							{te("chatSessions.tool.input")}
 						</div>
 						<ToolActivityCode className="text-sm">
 							{inputPreview}
@@ -346,7 +351,7 @@ const ToolCallRow = memo(function ToolCallRow({
 							{isProceeding ? (
 								<Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
 							) : null}
-							Proceed while running
+							{te("chatSessions.tool.proceedWhileRunning")}
 						</Button>
 						{proceedError ? (
 							<div className="text-xs text-destructive">{proceedError}</div>

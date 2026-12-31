@@ -7,10 +7,13 @@ import {
 } from "@cline/ui";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useLocale } from "@/contexts/locale-context";
 import {
 	type ArtifactReference,
 	useArtifactResource,
 } from "@/hooks/use-artifact-resource";
+import { en, zhCN } from "@/lib/i18n-ext/chat-sessions";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
 
 type Props = GeneratedMediaContentProps & {
 	sessionId: string | null;
@@ -48,6 +51,8 @@ function ResolvedArtifactImage({
 	sessionId: string;
 	reference: ArtifactReference;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const container = useRef<HTMLDivElement>(null);
 	const [visible, setVisible] = useState(false);
 	const { state, load, retry, reportLoadError } = useArtifactResource({
@@ -79,7 +84,7 @@ function ResolvedArtifactImage({
 		<div ref={container} data-media-id={media.id} className={className}>
 			{state.status === "error" ? (
 				<output className={classNames?.unavailable ?? className}>
-					Image unavailable.{" "}
+					{te("chatSessions.artifact.unavailable")}{" "}
 					{interactive && (
 						<Button
 							type="button"
@@ -87,7 +92,7 @@ function ResolvedArtifactImage({
 							size="sm"
 							onClick={() => void retry()}
 						>
-							Retry
+							{te("chatSessions.artifact.retry")}
 						</Button>
 					)}
 				</output>
@@ -95,7 +100,7 @@ function ResolvedArtifactImage({
 				// biome-ignore lint/performance/noImgElement: Load the access resource directly without the Next image proxy.
 				<img
 					key={state.attempt}
-					alt={media.name ?? "Published image"}
+					alt={media.name ?? te("chatSessions.artifact.publishedImage")}
 					src={state.resource.url}
 					className={classNames?.image ?? className}
 					referrerPolicy="no-referrer"
@@ -103,7 +108,7 @@ function ResolvedArtifactImage({
 				/>
 			) : (
 				<output className="text-sm text-muted-foreground">
-					Loading image…
+					{te("chatSessions.artifact.loading")}
 				</output>
 			)}
 		</div>

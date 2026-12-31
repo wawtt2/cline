@@ -13,10 +13,15 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useLocale } from "@/contexts/locale-context";
 import { desktopClient } from "@/lib/desktop-client";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
+import { en, zhCN } from "@/lib/i18n-ext/settings-core";
 import type { HubStatus } from "@/lib/hub-status";
 
 export function HubPanel() {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const [status, setStatus] = useState<HubStatus | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [confirmOpen, setConfirmOpen] = useState(false);
@@ -83,7 +88,7 @@ export function HubPanel() {
 						</p>
 					) : null}
 					<p className="mt-1 text-sm text-muted-foreground">
-						Restart the local hub to stop active sessions and reconnect clients.
+						{te("settingsCore.hubDescription")}
 					</p>
 				</div>
 				<Button
@@ -95,7 +100,9 @@ export function HubPanel() {
 					<RefreshCw
 						className={restarting ? "size-3 animate-spin" : "size-3"}
 					/>
-					{restarting ? "Restarting…" : "Restart Hub"}
+					{restarting
+						? te("settingsCore.hubRestarting")
+						: te("settingsCore.hubRestart")}
 				</Button>
 			</div>
 			{error ? (
@@ -104,13 +111,15 @@ export function HubPanel() {
 				</p>
 			) : null}
 			{!status && !error ? (
-				<p className="mt-4 text-sm text-muted-foreground">Loading hub…</p>
+				<p className="mt-4 text-sm text-muted-foreground">
+					{te("settingsCore.hubLoading")}
+				</p>
 			) : null}
 			{status ? (
 				<div className="mt-4 grid gap-4 lg:grid-cols-2">
 					<div className="min-w-0 rounded-lg border">
 						<h3 className="flex items-center gap-2 border-b px-4 py-3 text-sm font-semibold">
-							Connected clients
+							{te("settingsCore.connectedClients")}
 							<Badge variant="secondary">{status.clients.length}</Badge>
 						</h3>
 						<ul className="max-h-72 overflow-auto divide-y">
@@ -123,20 +132,22 @@ export function HubPanel() {
 										{client.clientType} · {client.clientId}
 									</p>
 									<p className="mt-1 text-xs text-muted-foreground">
-										Connected {new Date(client.connectedAt).toLocaleString()}
+										{te("settingsCore.connectedAt", {
+											date: new Date(client.connectedAt).toLocaleString(),
+										})}
 									</p>
 								</li>
 							))}
 						</ul>
 						{status.clients.length === 0 ? (
 							<p className="p-4 text-sm text-muted-foreground">
-								No connected clients.
+								{te("settingsCore.noConnectedClients")}
 							</p>
 						) : null}
 					</div>
 					<div className="min-w-0 rounded-lg border">
 						<h3 className="border-b px-4 py-3 text-sm font-semibold">
-							Recent events
+							{te("settingsCore.recentEvents")}
 						</h3>
 						<ol className="max-h-72 overflow-auto divide-y">
 							{status.events.map((event) => (
@@ -158,8 +169,7 @@ export function HubPanel() {
 						</ol>
 						{status.events.length === 0 ? (
 							<p className="p-4 text-sm text-muted-foreground">
-								No recent events. Activity is recorded while the desktop app is
-								running.
+								{te("settingsCore.noRecentEvents")}
 							</p>
 						) : null}
 					</div>
@@ -173,21 +183,25 @@ export function HubPanel() {
 			>
 				<AlertDialogContent>
 					<AlertDialogHeader>
-						<AlertDialogTitle>Restart Cline Hub?</AlertDialogTitle>
+						<AlertDialogTitle>
+							{te("settingsCore.hubConfirmTitle")}
+						</AlertDialogTitle>
 						<AlertDialogDescription>
-							This stops the local hub and its active sessions, then starts a
-							fresh hub. Connected desktop, CLI, and VS Code clients will
-							disconnect and reconnect.
+							{te("settingsCore.hubConfirmDescription")}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>
-						<AlertDialogCancel disabled={restarting}>Cancel</AlertDialogCancel>
+						<AlertDialogCancel disabled={restarting}>
+							{te("settingsCore.hubCancel")}
+						</AlertDialogCancel>
 						<Button
 							variant="destructive"
 							disabled={restarting}
 							onClick={() => void restart()}
 						>
-							{restarting ? "Restarting…" : "Restart Hub"}
+							{restarting
+								? te("settingsCore.hubRestarting")
+								: te("settingsCore.hubRestart")}
 						</Button>
 					</AlertDialogFooter>
 				</AlertDialogContent>

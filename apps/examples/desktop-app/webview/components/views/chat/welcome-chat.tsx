@@ -13,6 +13,7 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AgendaTaskReviewDialog } from "@/components/agenda-task-review-dialog";
 import { useAccount } from "@/contexts/account-context";
+import { useLocale } from "@/contexts/locale-context";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { isAgendaTaskExpired, useAgendaTasks } from "@/hooks/use-agenda-tasks";
 import { useClineSignIn } from "@/hooks/use-cline-sign-in";
@@ -106,6 +107,7 @@ export function WelcomeScreen({
 	/** Height taken from the pane below (the terminal drawer). */
 	bottomInset?: number;
 }) {
+	const { t } = useLocale();
 	const { user, activeOrganization, refreshAccount } = useAccount();
 	// The welcome column pads the hero from the top of the window, so a drawer
 	// opening underneath pushes the composer below the fold; bring it back.
@@ -395,10 +397,10 @@ export function WelcomeScreen({
 				label: task.title,
 				description:
 					task.description ||
-					`${task.type === "follow-up" ? "Follow-up" : task.type === "reminder" ? "Reminder" : "Suggestion"} · P${task.priority}`,
+					`${task.type === "follow-up" ? t("welcome.followUp") : task.type === "reminder" ? t("welcome.reminder") : t("welcome.suggestion")} · P${task.priority}`,
 				value: task.instructions,
 			})),
-		[quickActionTasks],
+		[quickActionTasks, t],
 	);
 
 	const handleTaskAction = useCallback(
@@ -482,7 +484,7 @@ export function WelcomeScreen({
 			hideWelcomeComposer={showCloudOnboarding}
 			welcomeHeader={
 				<div className="cline-view-enter">
-					<h1 className="sr-only">What would you like to build?</h1>
+					<h1 className="sr-only">{t("welcome.title")}</h1>
 					<AgentWelcomeHero />
 
 					<div className="mt-11 flex min-w-0 items-center gap-2">
@@ -515,7 +517,7 @@ export function WelcomeScreen({
 						/>
 						{signInError ? (
 							<p className="mt-2 text-xs text-destructive">
-								Sign in failed: {signInError}
+								{t("welcome.signInFailed", { error: signInError })}
 							</p>
 						) : null}
 						{terminalToggle ? (
@@ -565,7 +567,7 @@ export function WelcomeScreen({
 								}}
 							/>
 							<AgendaTaskReviewDialog
-								confirmLabel="Approve and start"
+								confirmLabel={t("welcome.approveAndStart")}
 								onConfirm={async (task) => {
 									await handleTaskAction(task);
 									setReviewTask(null);
@@ -587,8 +589,7 @@ export function WelcomeScreen({
 					{active && cloudModeActive && !showCloudOnboarding ? (
 						<p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
 							<Cloud aria-hidden="true" className="size-3 shrink-0" />
-							Cloud sessions run on a secure sandbox, work on a branch, and keep
-							going even when you close the app.
+							{t("welcome.cloudNote")}
 						</p>
 					) : null}
 				</>

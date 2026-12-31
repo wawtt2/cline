@@ -1,6 +1,9 @@
 "use client";
 
 import { FileDiff } from "lucide-react";
+import { useLocale } from "@/contexts/locale-context";
+import { en, zhCN } from "@/lib/i18n-ext/chat-sessions";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
 import { type SessionChangeSet, sumChanges } from "@/lib/session-changes";
 import { FileIcon } from "../file-icons";
 
@@ -17,6 +20,8 @@ export function TurnReceipt({
 	changes: SessionChangeSet;
 	onReview: (path?: string) => void;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const { additions, deletions } = sumChanges(changes.files);
 	const count = changes.files.length + changes.omitted;
 	const listed = changes.files.slice(0, LISTED_FILES);
@@ -27,21 +32,27 @@ export function TurnReceipt({
 			data-testid="turn-receipt"
 		>
 			<button
-				aria-label={`Review last turn changes: ${count} files, ${additions} additions, ${deletions} deletions`}
+				aria-label={te("chatSessions.turn.reviewAria", {
+				count,
+				additions,
+				deletions,
+			})}
 				className="flex w-full items-center gap-2 bg-muted/40 px-3 py-1.5 text-left hover:bg-surface-hover"
 				onClick={() => onReview()}
 				type="button"
 			>
 				<FileDiff className="size-3.5 shrink-0 text-muted-foreground" />
 				<span className="font-medium text-foreground">
-					Changed {count} file{count === 1 ? "" : "s"}
+					{count === 1
+						? te("chatSessions.turn.changedOne", { count })
+						: te("chatSessions.turn.changedMany", { count })}
 				</span>
 				<span className="font-mono text-[11px]">
 					<span className="text-chart-2">+{additions}</span>{" "}
 					<span className="text-destructive">-{deletions}</span>
 				</span>
 				<span className="ml-auto text-[11px] text-muted-foreground">
-					Review
+					{te("chatSessions.turn.review")}
 				</span>
 			</button>
 			{listed.map((file) => (
@@ -71,7 +82,9 @@ export function TurnReceipt({
 					onClick={() => onReview()}
 					type="button"
 				>
-					{hidden} more file{hidden === 1 ? "" : "s"}
+					{hidden === 1
+						? te("chatSessions.turn.moreOne", { hidden })
+						: te("chatSessions.turn.moreMany", { hidden })}
 				</button>
 			) : null}
 		</div>

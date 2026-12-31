@@ -1,6 +1,9 @@
 "use client";
 
 import { Import } from "lucide-react";
+import { useLocale } from "@/contexts/locale-context";
+import { en, zhCN } from "@/lib/i18n-ext/chat-sessions";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
 import {
 	SESSION_IMPORT_TOOL_LABELS,
 	type SessionImportTool,
@@ -13,6 +16,8 @@ import {
  * continuing it may go differently.
  */
 export function ImportedSessionNotice({ tool }: { tool: SessionImportTool }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const label = SESSION_IMPORT_TOOL_LABELS[tool];
 	return (
 		<output className="flex items-start gap-3 rounded-xl border border-amber-400/40 bg-amber-500/5 px-4 py-3">
@@ -21,13 +26,10 @@ export function ImportedSessionNotice({ tool }: { tool: SessionImportTool }) {
 			</span>
 			<div className="min-w-0">
 				<p className="text-sm font-semibold text-foreground">
-					Imported from {label}
+					{te("chatSessions.imported.title", { label })}
 				</p>
 				<p className="mt-0.5 text-[13px] text-muted-foreground">
-					The earlier turns were recorded by {label}, whose tools and workflow
-					differ from Cline&apos;s. When you continue, the model works from a
-					summary of them rather than the original tool calls, so results may
-					not be as reliable as in a session started with Cline.
+					{te("chatSessions.imported.description", { label })}
 				</p>
 			</div>
 		</output>

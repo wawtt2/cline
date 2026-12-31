@@ -11,7 +11,10 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useLocale } from "@/contexts/locale-context";
 import { useFeatureFlags } from "@/hooks/use-feature-flags";
+import { en, zhCN } from "@/lib/i18n-ext/chat-sessions";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
 import type { RemoteEnvironmentProfile } from "@/lib/remote-environments";
 import { LOCAL_WORKSPACE_ENVIRONMENT_ID } from "@/lib/workspace-paths";
 
@@ -88,10 +91,21 @@ export function EnvironmentSelector({
 	onSelectEnvironment,
 	onAddSshHost,
 }: EnvironmentSelectorProps) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const model = useMemo(
 		() => buildEnvironmentSelectorModel(activeEnvironmentId, profiles),
 		[activeEnvironmentId, profiles],
 	);
+	const localLabel = te("chatSessions.env.local");
+	const remoteLabel = te("chatSessions.env.remote");
+	const cloudLabel = te("chatSessions.env.cloud");
+	const displayLabel = (label: string) =>
+		label === "SSH host"
+			? te("chatSessions.env.sshHost")
+			: label === "Remote"
+				? remoteLabel
+				: label;
 	const [internalSwitchingId, setInternalSwitchingId] = useState<string | null>(
 		null,
 	);
@@ -100,7 +114,11 @@ export function EnvironmentSelector({
 	const busy = loading || pendingEnvironmentId !== null;
 	const cloudSelected = executionTarget === "cloud";
 	const { capabilities } = useFeatureFlags();
-	const activeLabel = cloudSelected ? "Cloud" : model.activeLabel;
+	const activeLabel = cloudSelected
+		? cloudLabel
+		: model.activeKind === "local"
+			? localLabel
+			: displayLabel(model.activeLabel);
 	const ActiveIcon = cloudSelected
 		? Cloud
 		: model.activeKind === "remote"
@@ -138,7 +156,7 @@ export function EnvironmentSelector({
 			return (
 				<span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
 					<Loader2 className="size-3 animate-spin" />
-					Connecting
+					{te("chatSessions.env.connecting")}
 				</span>
 			);
 		}
@@ -149,11 +167,15 @@ export function EnvironmentSelector({
 		<DropdownMenu onOpenChange={setOpen} open={open}>
 			<DropdownMenuTrigger asChild>
 				<Button
-					aria-label={`Environment: ${activeLabel}`}
+					aria-label={te("chatSessions.env.environment", {
+						label: activeLabel,
+					})}
 					className="size-9 shrink-0 rounded-md border border-border/70 bg-background/80 p-0 text-foreground shadow-none transition-colors hover:bg-accent hover:text-foreground"
 					disabled={busy}
 					id="environment-selector-btn"
-					title={`Environment: ${activeLabel}`}
+					title={te("chatSessions.env.environment", {
+						label: activeLabel,
+					})}
 					variant="ghost"
 				>
 					{busy ? (
@@ -173,7 +195,7 @@ export function EnvironmentSelector({
 					onSelect={() => void selectEnvironment(model.local.id)}
 				>
 					<Laptop />
-					<span className="uppercase">{model.local.label}</span>
+					<span className="uppercase">{localLabel}</span>
 					{optionStatus(model.local)}
 					{!cloudSelected && model.local.selected ? (
 						<Check className="ml-auto" />
@@ -193,10 +215,10 @@ export function EnvironmentSelector({
 							}}
 						>
 							<Cloud className="size-4" />
-							<span className="uppercase">Cloud</span>
+							<span className="uppercase">{cloudLabel}</span>
 							{!cloudEnabled ? (
 								<span className="ml-auto rounded bg-muted px-1.5 py-0.5 text-[10px] font-normal normal-case tracking-normal text-muted-foreground">
-									Coming soon
+									{te("chatSessions.env.comingSoon")}
 								</span>
 							) : cloudSelected ? (
 								<Check className="ml-auto" />
@@ -209,11 +231,11 @@ export function EnvironmentSelector({
 				<div className="flex items-center justify-between">
 					<DropdownMenuLabel className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
 						<Server className="size-4" />
-						Remote
+						{remoteLabel}
 					</DropdownMenuLabel>
 					<DropdownMenuItem
-						aria-label="Add SSH Host"
-						title="Add SSH Host"
+						aria-label={te("chatSessions.env.addSshHost")}
+						title={te("chatSessions.env.addSshHost")}
 						className="mr-1 size-6 justify-center p-0"
 						disabled={busy}
 						onSelect={onAddSshHost}
@@ -232,7 +254,9 @@ export function EnvironmentSelector({
 							key={option.id}
 							onSelect={() => void selectEnvironment(option.id)}
 						>
-							<span className="min-w-0 flex-1 truncate">{option.label}</span>
+							<span className="min-w-0 flex-1 truncate">
+								{displayLabel(option.label)}
+							</span>
 							{optionStatus(option)}
 							{!cloudSelected && option.selected ? (
 								<Check className="ml-auto" />
@@ -241,7 +265,9 @@ export function EnvironmentSelector({
 					))
 				) : (
 					<DropdownMenuItem disabled>
-						<span className="text-muted-foreground">No SSH hosts saved</span>
+						<span className="text-muted-foreground">
+							{te("chatSessions.env.noSshHosts")}
+						</span>
 					</DropdownMenuItem>
 				)}
 			</DropdownMenuContent>

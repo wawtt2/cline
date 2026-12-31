@@ -9,12 +9,17 @@ import {
 	DialogDescription,
 	DialogTitle,
 } from "@/components/ui/dialog";
+import { useLocale } from "@/contexts/locale-context";
 import type { ChatMessage } from "@/lib/chat-schema";
+import { en, zhCN } from "@/lib/i18n-ext/chat-sessions";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
 import { ArtifactDownload } from "./artifact-download";
 import { ArtifactImage } from "./artifact-image";
 import { normalizeDisplayValue, parseToolPayload } from "./tool-summaries";
 
 export function UxVerificationMessage({ message }: { message: ChatMessage }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const payload = parseToolPayload(message.content);
 	const [expanded, setExpanded] = useState<UxVerificationCheck | null>(null);
 	const opener = useRef<HTMLElement | null>(null);
@@ -69,7 +74,7 @@ export function UxVerificationMessage({ message }: { message: ChatMessage }) {
 			state={payload?.isError ? "error" : "completed"}
 			error={
 				payload?.isError
-					? "The UX verification report could not be completed."
+					? te("chatSessions.ux.error")
 					: undefined
 			}
 			renderScreenshot={(check, className, presentation) =>

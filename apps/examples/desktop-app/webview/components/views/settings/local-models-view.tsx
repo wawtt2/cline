@@ -75,30 +75,32 @@ import { PageFrame, PageHeader } from "../page-layout";
 import { InUseBadge } from "./in-use-badge";
 import { LocalModelDetailsDialog } from "./local-model-details-dialog";
 import { LocalRuntimeSetup } from "./local-runtime-setup";
+import { useLocale } from "@/contexts/locale-context";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
+import { en as settingsProvidersEn, zhCN as settingsProvidersZhCN } from "@/lib/i18n-ext/settings-providers";
+
+type ExtT = (key: string, vars?: Record<string, string | number>) => string;
 
 type ModelAction = "using" | "loading" | "unloading" | "deleting";
 type InstalledModel = LocalModelsStatus["installed"][number];
 type RunningModel = LocalModelsStatus["running"][number];
 
-const FIT_LABELS: Record<LocalModelFit, { text: string; className: string }> = {
-	great: {
-		text: "Runs well on this machine",
-		className: "text-emerald-600 dark:text-emerald-400",
-	},
-	slow: {
-		text: "Will run slowly on this machine",
-		className: "text-amber-700 dark:text-amber-300",
-	},
-	"too-large": {
-		text: "Too large for this machine",
-		className: "text-destructive",
-	},
+const FIT_LABELS: Record<LocalModelFit, { className: string }> = {
+	great: { className: "text-emerald-600 dark:text-emerald-400" },
+	slow: { className: "text-amber-700 dark:text-amber-300" },
+	"too-large": { className: "text-destructive" },
 };
 
-const CAPABILITY_LABELS: Record<string, string> = {
-	tools: "Tools",
-	thinking: "Thinking",
-	vision: "Vision",
+const FIT_LABEL_KEYS: Record<LocalModelFit, string> = {
+	great: "settingsProviders.localModels.fitGreat",
+	slow: "settingsProviders.localModels.fitSlow",
+	"too-large": "settingsProviders.localModels.fitTooLarge",
+};
+
+const CAPABILITY_LABEL_KEYS: Record<string, string> = {
+	tools: "settingsProviders.localModels.capTools",
+	thinking: "settingsProviders.localModels.capThinking",
+	vision: "settingsProviders.localModels.capVision",
 };
 
 /** Polling is quicker while waiting for the user to install or start the runtime. */
@@ -106,10 +108,9 @@ const WAITING_FOR_RUNTIME_POLL_MS = 3000;
 const POLL_MS = 10_000;
 const RUNTIME_STORAGE_KEY = "cline.local-models.runtime.v1";
 
-const RUNTIME_BLURBS: Record<LocalRuntime, string> = {
-	ollama: "Lightweight and open source. Runs quietly in the background.",
-	lmstudio:
-		"Desktop app with its own model browser. Runs MLX models for extra speed on Apple Silicon.",
+const RUNTIME_BLURB_KEYS: Record<LocalRuntime, string> = {
+	ollama: "settingsProviders.localModels.runtimeBlurbOllama",
+	lmstudio: "settingsProviders.localModels.runtimeBlurbLmStudio",
 };
 
 /** The runtime picked here before, else the one Cline is chatting with. */
@@ -133,24 +134,24 @@ function readChatSelection(): { provider: string; model?: string } {
 	};
 }
 
-function describeHardware(hardware: LocalHardwareInfo): string {
+function describeHardware(hardware: LocalHardwareInfo, t: ExtT): string {
 	const memory = `${Math.round(hardware.totalMemoryGb)} GB`;
 	if (hardware.unifiedMemory) {
-		return `${hardware.cpuModel} · ${memory} unified memory`;
+		return t("settingsProviders.localModels.hardwareUnified", { cpu: hardware.cpuModel, memory });
 	}
 	if (hardware.gpus.length > 0) {
 		const gpus = hardware.gpus
 			.map((gpu) => `${gpu.name} (${Math.round(gpu.memoryGb)} GB)`)
 			.join(", ");
-		return `${gpus} · ${memory} RAM`;
+		return t("settingsProviders.localModels.hardwareGpu", { gpus, memory });
 	}
-	return `${hardware.cpuModel} · ${memory} RAM · No supported GPU detected`;
+	return t("settingsProviders.localModels.hardwareNoGpu", { cpu: hardware.cpuModel, memory });
 }
 
-function describeRunning(running: RunningModel) {
+function describeRunning(running: RunningModel, t: ExtT) {
 	const placement = describeModelPlacement(running);
 	return [
-		placement ? `Loaded ${placement}` : "Loaded",
+		placement ? t("settingsProviders.localModels.loadedPlacement", { placement }) : t("settingsProviders.localModels.loaded"),
 		formatMemory(running.sizeBytes),
 		running.contextLength > 0 ? formatContext(running.contextLength) : "",
 		describeUnloadTime(running.expiresAtMs) ?? "",
@@ -159,16 +160,16 @@ function describeRunning(running: RunningModel) {
 		.join(" · ");
 }
 
-function describeInstalled(model: InstalledModel) {
+function describeInstalled(model: InstalledModel, t: ExtT) {
 	return [
 		formatGb(model.sizeBytes),
 		model.parameterSize,
 		model.quantization,
 		...model.capabilities
-			.map((capability) => CAPABILITY_LABELS[capability])
+			.map((capability) => { const key = CAPABILITY_LABEL_KEYS[capability]; return key ? t(key) : undefined; })
 			.filter(Boolean),
 		model.contextLength > 0
-			? `up to ${formatContext(model.contextLength)}`
+			? t("settingsProviders.localModels.upTo", { context: formatContext(model.contextLength) })
 			: "",
 	]
 		.filter(Boolean)
@@ -199,6 +200,8 @@ function StorageBar({
 	modelsBytes: number;
 	disk: NonNullable<LocalModelsStatus["disk"]>;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(settingsProvidersEn, settingsProvidersZhCN)(locale);
 	const percent = (bytes: number) =>
 		`${Math.max(0, Math.min(100, (bytes / disk.totalBytes) * 100))}%`;
 	const otherBytes = Math.max(
@@ -217,15 +220,15 @@ function StorageBar({
 			<div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
 				<span className="flex items-center gap-1.5">
 					<span className="inline-block size-2 rounded-full bg-primary" />
-					Models {formatGb(modelsBytes)}
+					{te("settingsProviders.localModels.storageModels", { size: formatGb(modelsBytes) })}
 				</span>
 				<span className="flex items-center gap-1.5">
 					<span className="inline-block size-2 rounded-full bg-muted-foreground/30" />
-					Other files {formatGb(otherBytes)}
+					{te("settingsProviders.localModels.storageOther", { size: formatGb(otherBytes) })}
 				</span>
 				<span className="flex items-center gap-1.5">
 					<span className="inline-block size-2 rounded-full border bg-muted" />
-					Free {formatGb(disk.freeBytes)}
+					{te("settingsProviders.localModels.storageFree", { size: formatGb(disk.freeBytes) })}
 				</span>
 			</div>
 		</div>
@@ -241,11 +244,13 @@ function RuntimePicker({
 	runtimes: LocalModelsStatus["runtimes"] | undefined;
 	onChange: (runtime: LocalRuntime) => void;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(settingsProvidersEn, settingsProvidersZhCN)(locale);
 	return (
 		<div>
-			<SectionHeading title="Run models with" />
+			<SectionHeading title={te("settingsProviders.localModels.runModelsWith")} />
 			<RadioGroup
-				aria-label="Local model runtime"
+				aria-label={te("settingsProviders.localModels.localModelRuntimeAria")}
 				className="sm:grid-cols-2"
 				onValueChange={(next) => {
 					if (isLocalRuntime(next)) onChange(next);
@@ -282,16 +287,12 @@ function RuntimePicker({
 															: "bg-muted-foreground/40",
 												)}
 											/>
-											{summary.reachable
-												? "Running"
-												: summary.installed
-													? "Not running"
-													: "Not installed"}
+											{summary.reachable ? te("settingsProviders.localModels.statusRunning") : summary.installed ? te("settingsProviders.localModels.statusNotRunning") : te("settingsProviders.localModels.statusNotInstalled")}
 										</span>
 									) : null}
 								</span>
 								<span className="text-xs text-muted-foreground">
-									{RUNTIME_BLURBS[runtime]}
+									{te(RUNTIME_BLURB_KEYS[runtime])}
 								</span>
 							</span>
 						</label>
@@ -315,6 +316,8 @@ function ServerSettings({
 	busy: boolean;
 	onSave: (settings: { base_url: string; api_key?: string }) => Promise<void>;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(settingsProvidersEn, settingsProvidersZhCN)(locale);
 	const [editing, setEditing] = useState(false);
 	const [url, setUrl] = useState("");
 	const [apiKey, setApiKey] = useState("");
@@ -326,7 +329,7 @@ function ServerSettings({
 	if (!editing) {
 		return (
 			<p className="text-xs text-muted-foreground">
-				Server: {baseUrl || defaultBaseUrl} ·{" "}
+				{te("settingsProviders.localModels.serverLabel")} {baseUrl || defaultBaseUrl} ·{" "}
 				<button
 					className="cursor-pointer underline underline-offset-2 hover:text-foreground"
 					onClick={() => {
@@ -336,9 +339,7 @@ function ServerSettings({
 						setEditing(true);
 					}}
 					type="button"
-				>
-					Change
-				</button>
+				>{te("settingsProviders.localModels.change")}</button>
 			</p>
 		);
 	}
@@ -351,7 +352,7 @@ function ServerSettings({
 					return;
 				}
 				if (url.trim() && !URL.canParse(url.trim())) {
-					setError(`${url.trim()} isn't a valid URL.`);
+					setError(te("settingsProviders.localModels.invalidUrl", { url: url.trim() }));
 					return;
 				}
 				onSave({ base_url: url.trim(), ...(apiKey ? { api_key: apiKey } : {}) })
@@ -369,11 +370,11 @@ function ServerSettings({
 				className="flex flex-col gap-1 text-xs text-muted-foreground"
 				htmlFor={urlId}
 			>
-				{name} server URL
+				{te("settingsProviders.localModels.serverUrlLabel", { name })}
 				<Input
 					id={urlId}
 					onChange={(event) => setUrl(event.target.value)}
-					placeholder={`${defaultBaseUrl} (leave empty for the default)`}
+					placeholder={te("settingsProviders.localModels.serverUrlPlaceholder", { default: defaultBaseUrl })}
 					value={url}
 				/>
 			</label>
@@ -381,11 +382,11 @@ function ServerSettings({
 				className="flex flex-col gap-1 text-xs text-muted-foreground"
 				htmlFor={apiKeyId}
 			>
-				API key
+				{te("settingsProviders.localModels.apiKey")}
 				<Input
 					id={apiKeyId}
 					onChange={(event) => setApiKey(event.target.value)}
-					placeholder="Only if the server requires one. Leave empty to keep the saved key."
+					placeholder={te("settingsProviders.localModels.apiKeyPlaceholder")}
 					type="password"
 					value={apiKey}
 				/>
@@ -399,25 +400,23 @@ function ServerSettings({
 				<Button
 					disabled={busy}
 					size="sm"
-					title={busy ? "Wait for the current action to finish" : undefined}
+					title={busy ? te("settingsProviders.localModels.waitForAction") : undefined}
 					type="submit"
-				>
-					Save
-				</Button>
+				>{te("settingsProviders.localModels.save")}</Button>
 				<Button
 					onClick={() => setEditing(false)}
 					size="sm"
 					type="button"
 					variant="ghost"
-				>
-					Cancel
-				</Button>
+				>{te("settingsProviders.localModels.cancel")}</Button>
 			</div>
 		</form>
 	);
 }
 
 export function LocalModelsContent() {
+	const { locale } = useLocale();
+	const te = createExtTranslate(settingsProvidersEn, settingsProvidersZhCN)(locale);
 	const [runtime, setRuntime] = useState(readPreferredRuntime);
 	const runtimeRef = useRef(runtime);
 	const refreshGenerationRef = useRef(0);
@@ -570,7 +569,7 @@ export function LocalModelsContent() {
 		await refresh();
 		if (!started) {
 			throw new Error(
-				`${runtimeName} didn't respond in time. Try opening it yourself.`,
+				te("settingsProviders.localModels.didNotRespond", { name: runtimeName }),
 			);
 		}
 	};
@@ -754,15 +753,13 @@ export function LocalModelsContent() {
 				<div className="flex flex-wrap items-center gap-2">
 					<span className="text-sm font-semibold text-foreground">{title}</span>
 					{section === "recommended" && entry && entry === recommended ? (
-						<Badge>Recommended for you</Badge>
+						<Badge>{te("settingsProviders.localModels.recommendedForYou")}</Badge>
 					) : null}
 					{isActive ? (
 						<Badge
 							className="border-emerald-400/50 text-emerald-600 dark:text-emerald-400"
 							variant="outline"
-						>
-							In use
-						</Badge>
+						>{te("settingsProviders.localModels.inUse")}</Badge>
 					) : null}
 					{section === "recommended"
 						? entry?.tags.map((tag) => (
@@ -780,7 +777,7 @@ export function LocalModelsContent() {
 					{fit ? (
 						<span className={FIT_LABELS[fit].className}>
 							{" "}
-							· {FIT_LABELS[fit].text}
+							· {te(FIT_LABEL_KEYS[fit])}
 						</span>
 					) : null}
 					{entry ? (
@@ -794,17 +791,15 @@ export function LocalModelsContent() {
 									)
 								}
 								type="button"
-							>
-								Model page
-							</button>
+							>{te("settingsProviders.localModels.modelPage")}</button>
 						</>
 					) : null}
 				</p>
 				{installedModel ? (
 					<div className="flex max-w-md items-center gap-3 text-xs text-muted-foreground">
-						<span className="shrink-0">Context length</span>
+						<span className="shrink-0">{te("settingsProviders.localModels.contextLength")}</span>
 						<Slider
-							aria-label={`Context length for ${name}`}
+							aria-label={te("settingsProviders.localModels.contextLengthFor", { name })}
 							max={contextOptions.length - 1}
 							min={0}
 							onValueChange={([index]) =>
@@ -829,20 +824,20 @@ export function LocalModelsContent() {
 				{runningModel ? (
 					<p className="flex items-center gap-1.5 text-xs text-foreground">
 						<span className="inline-block size-2 rounded-full bg-emerald-500" />
-						{describeRunning(runningModel)}
+						{describeRunning(runningModel, te)}
 					</p>
 				) : null}
 				{pull ? (
 					<div className="flex max-w-md flex-col gap-1">
 						<Progress
-							aria-label={`Downloading ${name}`}
+							aria-label={te("settingsProviders.localModels.downloadingAria", { name })}
 							className="h-1.5"
 							value={pullPercent}
 						/>
 						<div className="flex justify-between gap-2 text-xs text-muted-foreground">
 							<span className="truncate">
 								{pull.total > 0
-									? `Downloading ${formatGb(pull.completed)} of ${formatGb(pull.total)}`
+									? te("settingsProviders.localModels.downloadingOf", { completed: formatGb(pull.completed), total: formatGb(pull.total) })
 									: pull.status}
 							</span>
 							{pull.total > 0 ? <span>{Math.floor(pullPercent)}%</span> : null}
@@ -864,12 +859,12 @@ export function LocalModelsContent() {
 							variant={fit === "too-large" ? "outline" : "default"}
 						>
 							<Download />
-							Download{entry ? ` (${entry.sizeGb} GB)` : ""}
+							{entry ? te("settingsProviders.localModels.downloadWithSize", { size: entry.sizeGb }) : te("settingsProviders.localModels.download")}
 						</Button>
 					) : null}
 					{!installedModel && !pull && notEnoughDisk && disk ? (
 						<span className="text-xs text-destructive">
-							Not enough disk space ({formatGb(disk.freeBytes)} free)
+							{te("settingsProviders.localModels.notEnoughDisk", { free: formatGb(disk.freeBytes) })}
 						</span>
 					) : null}
 					{pull && LOCAL_RUNTIMES[shownRuntime].canCancelDownloads ? (
@@ -884,9 +879,7 @@ export function LocalModelsContent() {
 							type="button"
 							variant="outline"
 						>
-							<X />
-							Cancel
-						</Button>
+							<X />{te("settingsProviders.localModels.cancel")}</Button>
 					) : null}
 					{installedModel && (!isActive || contextWindow !== savedContext) ? (
 						<Button
@@ -897,8 +890,7 @@ export function LocalModelsContent() {
 						>
 							{action === "using" ? <Loader2 className="animate-spin" /> : null}
 							{isActive && action !== "using"
-								? "Apply context length"
-								: "Use with Cline"}
+								? te("settingsProviders.localModels.applyContextLength") : te("settingsProviders.localModels.useWithCline")}
 						</Button>
 					) : null}
 					{installedModel && !runningModel ? (
@@ -918,7 +910,7 @@ export function LocalModelsContent() {
 							) : (
 								<Play />
 							)}
-							{action === "loading" ? "Loading…" : "Load"}
+							{action === "loading" ? te("settingsProviders.localModels.loadingEllipsis") : te("settingsProviders.localModels.load")}
 						</Button>
 					) : null}
 					{runningModel ? (
@@ -934,7 +926,7 @@ export function LocalModelsContent() {
 							) : (
 								<CircleStop />
 							)}
-							Unload
+							{te("settingsProviders.localModels.unload")}
 						</Button>
 					) : null}
 					{installedModel ? (
@@ -944,9 +936,7 @@ export function LocalModelsContent() {
 							type="button"
 							variant="ghost"
 						>
-							<SlidersHorizontal />
-							Details
-						</Button>
+							<SlidersHorizontal />{te("settingsProviders.localModels.details")}</Button>
 					) : null}
 					{installedModel && section === "downloaded" ? (
 						<Button
@@ -956,7 +946,7 @@ export function LocalModelsContent() {
 							title={
 								installedModel.deletable
 									? undefined
-									: `Cline can only delete LM Studio Hub models with one variant, on this computer. Remove this one in ${runtimeName}.`
+									: te("settingsProviders.localModels.deleteNotDeletable", { runtime: runtimeName })
 							}
 							type="button"
 							variant="ghost"
@@ -965,9 +955,7 @@ export function LocalModelsContent() {
 								<Loader2 className="animate-spin" />
 							) : (
 								<Trash2 />
-							)}
-							Delete
-						</Button>
+							)}{te("settingsProviders.localModels.delete")}</Button>
 					) : null}
 				</div>
 			</div>
@@ -996,29 +984,26 @@ export function LocalModelsContent() {
 			<PageHeader
 				description={
 					<>
-						Run models on your own machine with Ollama or LM Studio. Download
-						one, then click{" "}
-						<span className="font-medium text-foreground">Use with Cline</span>{" "}
-						to switch Cline to it with the right settings.
+						{te("settingsProviders.localModels.headerDescBefore")}{" "}
+						<span className="font-medium text-foreground">{te("settingsProviders.localModels.useWithCline")}</span>{" "}
+						{te("settingsProviders.localModels.headerDescAfter")}
 					</>
 				}
 				meta={<InUseBadge section="Local Models" />}
-				title="Local Models"
+				title={te("settingsProviders.localModels.localModelsTitle")}
 			/>
 			<section className="flex max-w-3xl flex-col gap-6">
 				{hardware ? (
 					<div className="flex flex-col gap-1 rounded-lg border bg-card px-4 py-3">
-						<span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-							Your machine
-						</span>
+						<span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{te("settingsProviders.localModels.yourMachine")}</span>
 						<span className="text-sm text-foreground">
-							{describeHardware(hardware)}
+							{describeHardware(hardware, te)}
 						</span>
 						{budget ? (
 							<span className="text-xs text-muted-foreground">
 								{budget.gpuGb > 0
-									? `Models needing up to ~${Math.floor(budget.gpuGb)} GB run fully on the GPU.`
-									: "Without a supported GPU, models run on the CPU and respond slowly."}
+									? te("settingsProviders.localModels.gpuBudget", { gb: Math.floor(budget.gpuGb) })
+									: te("settingsProviders.localModels.cpuOnlyBudget")}
 							</span>
 						) : null}
 					</div>
@@ -1052,10 +1037,10 @@ export function LocalModelsContent() {
 						<SectionHeading
 							aside={
 								machineMemoryBytes > 0
-									? `${formatMemory(loadedBytes)} of ${formatMemory(machineMemoryBytes)} memory`
+									? te("settingsProviders.localModels.memoryOf", { used: formatMemory(loadedBytes), total: formatMemory(machineMemoryBytes) })
 									: undefined
 							}
-							title="Loaded in memory"
+							title={te("settingsProviders.localModels.loadedInMemory")}
 						/>
 						<div className="overflow-hidden rounded-lg border">
 							{[...running.entries()].map(([name, model]) => (
@@ -1073,20 +1058,18 @@ export function LocalModelsContent() {
 												<Badge
 													className="border-emerald-400/50 text-emerald-600 dark:text-emerald-400"
 													variant="outline"
-												>
-													In use
-												</Badge>
+												>{te("settingsProviders.localModels.inUse")}</Badge>
 											) : null}
 										</div>
 										{machineMemoryBytes > 0 ? (
 											<Progress
-												aria-label={`${name} memory use`}
+												aria-label={te("settingsProviders.localModels.memoryUseAria", { name })}
 												className="h-1.5 max-w-md"
 												value={(model.sizeBytes / machineMemoryBytes) * 100}
 											/>
 										) : null}
 										<span className="text-xs text-muted-foreground">
-											{describeRunning(model)}
+											{describeRunning(model, te)}
 										</span>
 										{errors[name] ? (
 											<span className="text-xs text-destructive" role="alert">
@@ -1106,7 +1089,7 @@ export function LocalModelsContent() {
 										) : (
 											<CircleStop />
 										)}
-										Unload
+										{te("settingsProviders.localModels.unload")}
 									</Button>
 								</div>
 							))}
@@ -1117,8 +1100,8 @@ export function LocalModelsContent() {
 				{installedBySize.length > 0 ? (
 					<div>
 						<SectionHeading
-							aside={`${installedBySize.length} ${installedBySize.length === 1 ? "model" : "models"} · ${formatGb(modelsBytes)}`}
-							title="Downloaded models"
+							aside={te("settingsProviders.localModels.countModels", { count: installedBySize.length, unit: installedBySize.length === 1 ? te("settingsProviders.localModels.unitModel") : te("settingsProviders.localModels.unitModels"), size: formatGb(modelsBytes) })}
+							title={te("settingsProviders.localModels.downloadedModels")}
 						/>
 						{disk ? <StorageBar disk={disk} modelsBytes={modelsBytes} /> : null}
 						<div className="overflow-hidden rounded-lg border">
@@ -1132,8 +1115,8 @@ export function LocalModelsContent() {
 									section: "downloaded",
 									details:
 										catalogEntryFor(name) || model.displayName
-											? `${model.name} · ${describeInstalled(model)}`
-											: describeInstalled(model),
+											? `${model.name} · ${describeInstalled(model, te)}`
+											: describeInstalled(model, te),
 								}),
 							)}
 						</div>
@@ -1142,14 +1125,14 @@ export function LocalModelsContent() {
 
 				{notDownloaded.length > 0 ? (
 					<div>
-						<SectionHeading title="Recommended models" />
+						<SectionHeading title={te("settingsProviders.localModels.recommendedModels")} />
 						<div className="overflow-hidden rounded-lg border">
 							{notDownloaded.map((entry) =>
 								renderModelRow(entry.ids[shownRuntime], {
 									title: entry.name,
 									entry,
 									section: "recommended",
-									details: `${entry.ids[shownRuntime]} · ${entry.sizeGb} GB download · needs ~${entry.memoryGb} GB memory · ${formatContext(entry.contextWindow)}`,
+									details: te("settingsProviders.localModels.detailsUpTo", { id: entry.ids[shownRuntime], size: entry.sizeGb, memory: entry.memoryGb, context: formatContext(entry.contextWindow) }),
 								}),
 							)}
 						</div>
@@ -1158,7 +1141,7 @@ export function LocalModelsContent() {
 
 				{reachable ? (
 					<div>
-						<SectionHeading title="Download another model" />
+						<SectionHeading title={te("settingsProviders.localModels.downloadAnother")} />
 						<form
 							className="flex max-w-xl items-center gap-2"
 							onSubmit={(event) => {
@@ -1170,9 +1153,9 @@ export function LocalModelsContent() {
 							}}
 						>
 							<Input
-								aria-label="Model name or Hugging Face link"
+								aria-label={te("settingsProviders.localModels.modelNameOrLink")}
 								onChange={(event) => setCustomModel(event.target.value)}
-								placeholder="Model name or Hugging Face link"
+								placeholder={te("settingsProviders.localModels.modelNameOrLink")}
 								value={customModel}
 							/>
 							<Button
@@ -1181,7 +1164,7 @@ export function LocalModelsContent() {
 								type="submit"
 							>
 								<Download />
-								Download
+								{te("settingsProviders.localModels.download")}
 							</Button>
 						</form>
 						{otherPulls.map((pull) => {
@@ -1196,14 +1179,14 @@ export function LocalModelsContent() {
 										{pull.model}
 									</span>
 									<Progress
-										aria-label={`Downloading ${pull.model}`}
+										aria-label={te("settingsProviders.localModels.downloadingAria", { name: pull.model })}
 										className="h-1.5"
 										value={percent}
 									/>
 									<div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
 										<span className="truncate">
 											{pull.total > 0
-												? `Downloading ${formatGb(pull.completed)} of ${formatGb(pull.total)}`
+												? te("settingsProviders.localModels.downloadingOf", { completed: formatGb(pull.completed), total: formatGb(pull.total) })
 												: pull.status}
 										</span>
 										{LOCAL_RUNTIMES[shownRuntime].canCancelDownloads ? (
@@ -1218,9 +1201,7 @@ export function LocalModelsContent() {
 												type="button"
 												variant="ghost"
 											>
-												<X />
-												Cancel
-											</Button>
+												<X />{te("settingsProviders.localModels.cancel")}</Button>
 										) : null}
 									</div>
 								</div>
@@ -1241,17 +1222,12 @@ export function LocalModelsContent() {
 				<p className="text-xs text-muted-foreground">
 					{shownRuntime === "ollama" ? (
 						<>
-							Models loaded here stay in memory until you unload them. A model
-							Ollama loads on its own, when a message arrives for it, is
-							unloaded after a few minutes idle (configurable with{" "}
-							<code>OLLAMA_KEEP_ALIVE</code>).
+							{te("settingsProviders.localModels.ollamaIdleNoteBefore")}{" "}
+							<code>OLLAMA_KEEP_ALIVE</code>{te("settingsProviders.localModels.ollamaIdleNoteAfter")}
 						</>
 					) : (
 						<>
-							Models loaded here stay in memory until you unload them. A model
-							LM Studio loads on its own, when a message arrives for it, uses LM
-							Studio's default context length and is unloaded after an hour
-							idle.
+							{te("settingsProviders.localModels.lmStudioIdleNote")}
 						</>
 					)}
 				</p>
@@ -1278,17 +1254,16 @@ export function LocalModelsContent() {
 			>
 				<AlertDialogContent>
 					<AlertDialogHeader>
-						<AlertDialogTitle>Delete {pendingDelete?.name}?</AlertDialogTitle>
+						<AlertDialogTitle>{te("settingsProviders.localModels.deleteTitle", { name: pendingDelete?.name ?? "" })}</AlertDialogTitle>
 						<AlertDialogDescription>
-							This frees {formatGb(pendingDelete?.sizeBytes ?? 0)} on your disk.
-							You can download it again anytime.
+							{te("settingsProviders.localModels.deleteDesc", { size: formatGb(pendingDelete?.sizeBytes ?? 0) })}
 							{deleteName === activeModel
-								? " Cline is set to use this model, so pick another one before your next message."
+								? ` ${te("settingsProviders.localModels.deleteActiveNote")}`
 								: ""}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
+						<AlertDialogCancel>{te("settingsProviders.localModels.cancel")}</AlertDialogCancel>
 						<AlertDialogAction
 							className="bg-destructive text-white hover:bg-destructive/90"
 							onClick={() => {
@@ -1302,9 +1277,7 @@ export function LocalModelsContent() {
 									});
 								}
 							}}
-						>
-							Delete
-						</AlertDialogAction>
+						>{te("settingsProviders.localModels.delete")}</AlertDialogAction>
 					</AlertDialogFooter>
 				</AlertDialogContent>
 			</AlertDialog>

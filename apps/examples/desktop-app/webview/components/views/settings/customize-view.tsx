@@ -4,9 +4,12 @@ import { Store } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useLocale } from "@/contexts/locale-context";
 import { useFeatureFlags } from "@/hooks/use-feature-flags";
 import { fetchComposioStatus } from "@/lib/composio";
 import { desktopClient } from "@/lib/desktop-client";
+import { en, zhCN } from "@/lib/i18n-ext/schedules-customize";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
 import { cn } from "@/lib/utils";
 import { PageFrame, PageHeader } from "../page-layout";
 import { ComposioConnectorsView } from "./composio-connectors-view";
@@ -32,14 +35,14 @@ type CustomizeTab =
 	| "hooks"
 	| "tools";
 
-const CUSTOMIZE_TABS: { id: CustomizeTab; label: string }[] = [
-	{ id: "integrations", label: "Connectors" },
-	{ id: "tools", label: "Tools" },
-	{ id: "plugins", label: "Plugins" },
-	{ id: "skills", label: "Skills" },
-	{ id: "rules", label: "Rules" },
-	{ id: "mcp", label: "MCP" },
-	{ id: "hooks", label: "Hooks" },
+const CUSTOMIZE_TABS: { id: CustomizeTab; labelKey: string }[] = [
+	{ id: "integrations", labelKey: "customize.tab.integrations" },
+	{ id: "tools", labelKey: "customize.tab.tools" },
+	{ id: "plugins", labelKey: "customize.tab.plugins" },
+	{ id: "skills", labelKey: "customize.tab.skills" },
+	{ id: "rules", labelKey: "customize.tab.rules" },
+	{ id: "mcp", labelKey: "customize.tab.mcp" },
+	{ id: "hooks", labelKey: "customize.tab.hooks" },
 ];
 
 type TabCounts = Partial<Record<CustomizeTab, number>>;
@@ -65,6 +68,8 @@ export function CustomizeView({
 	onOpenMarketplace?: (filter?: "connector") => void;
 	onOpenModelProviders?: () => void;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	// Connectors is the first tab; when the account cannot use them the tab
 	// explains why and offers sign-in. The removed Cline provider stage drops it.
 	const connectorsRemoved = !useFeatureFlags().capabilities.canUseConnectors;
@@ -140,12 +145,12 @@ export function CustomizeView({
 							variant="outline"
 						>
 							<Store className="size-4" />
-							Marketplace
+							{te("customize.marketplace")}
 						</Button>
 					) : undefined
 				}
-				description="Extend what Cline can do and how it works. Explore the marketplace for more options."
-				title="Customize"
+				description={te("customize.description")}
+				title={te("customize.title")}
 			/>
 
 			<div className="mb-6 flex items-center gap-0 border-b border-border">
@@ -166,8 +171,10 @@ export function CustomizeView({
 							type="button"
 							variant="ghost"
 						>
-							{customizeTab.label}
-							{customizeTab.id === "integrations" ? <Badge>Beta</Badge> : null}
+							{te(customizeTab.labelKey)}
+							{customizeTab.id === "integrations" ? (
+								<Badge>{te("customize.beta")}</Badge>
+							) : null}
 							{typeof count === "number" ? (
 								<span
 									className={cn(
@@ -194,7 +201,7 @@ export function CustomizeView({
 					chrome="embedded"
 					marketplaceVariant="installed"
 					onInventoryChanged={handleInventoryChanged}
-					section="Skills"
+					section={te("customize.tab.skills")}
 				/>
 			) : tab === "mcp" ? (
 				<McpServersContent
@@ -214,25 +221,25 @@ export function CustomizeView({
 					chrome="embedded"
 					marketplaceVariant="installed"
 					onInventoryChanged={handleInventoryChanged}
-					section="Plugins"
+					section={te("customize.tab.plugins")}
 				/>
 			) : tab === "rules" ? (
 				<CustomizationSectionView
 					chrome="embedded"
 					onInventoryChanged={handleInventoryChanged}
-					section="Rules"
+					section={te("customize.tab.rules")}
 				/>
 			) : tab === "hooks" ? (
 				<CustomizationSectionView
 					chrome="embedded"
 					onInventoryChanged={handleInventoryChanged}
-					section="Hooks"
+					section={te("customize.tab.hooks")}
 				/>
 			) : (
 				<CustomizationSectionView
 					chrome="embedded"
 					onInventoryChanged={handleInventoryChanged}
-					section="Tools"
+					section={te("customize.tab.tools")}
 					onOpenModelProviders={onOpenModelProviders}
 				/>
 			)}

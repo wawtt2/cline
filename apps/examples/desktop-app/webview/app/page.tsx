@@ -65,6 +65,7 @@ import {
 	WindowTitleBarProvider,
 } from "@/components/window-title-bar";
 import { AccountProvider, useAccount } from "@/contexts/account-context";
+import { LocaleProvider, useLocale } from "@/contexts/locale-context";
 import { WorkspaceProvider } from "@/contexts/workspace-context";
 import { serializeAttachments } from "@/hooks/chat-session/attachments";
 import {
@@ -181,6 +182,7 @@ import {
 	writeTerminalPanelState,
 } from "@/lib/terminal-panel-state";
 import { syncHubAccent, syncHubTheme, watchSystemHubTheme } from "@/lib/theme";
+import { translate } from "@/lib/translations";
 import { cn } from "@/lib/utils";
 import {
 	markCurrentWhatsNewSeen,
@@ -345,16 +347,19 @@ function useCloudProvisioningPhase(
 		);
 		return () => window.clearTimeout(timeout);
 	}, [active, startedAt]);
+	// useLocale falls back to English outside the provider, so this helper
+	// stays safe if it is ever called before Home mounts.
+	const { locale } = useLocale();
 	const label =
 		phase === "cloning_repo"
 			? repoLabel
-				? `Cloning ${repoLabel}`
-				: "Cloning your repository"
+				? translate(locale, "page.cloningRepo", { repo: repoLabel })
+				: translate(locale, "page.cloningYourRepository")
 			: phase === "agent_starting"
-				? "Starting the agent"
-				: "Starting your workspace";
+				? translate(locale, "page.startingAgent")
+				: translate(locale, "page.startingWorkspace");
 	return longRunning
-		? `${label}... This may take several minutes.`
+		? translate(locale, "page.longRunning", { label })
 		: `${label}...`;
 }
 
@@ -386,7 +391,7 @@ function toThreadTitle(options: { title?: string; prompt?: string }): string {
 	}
 	const line = normalizeTitle(options.prompt).split("\n")[0]?.trim();
 	if (line) return line.slice(0, 70);
-	return "New session";
+	return translate("en", "common.newSession");
 }
 
 // A reload discards every terminal tab, so shells from the previous page
@@ -418,7 +423,7 @@ export default function Home() {
 		if (hubReady) setLoaded(true);
 	}, [hubReady]);
 	return (
-		<>
+		<LocaleProvider>
 			{loaded ? (
 				<Activity mode={hubReady ? "visible" : "hidden"}>
 					<App />
@@ -427,11 +432,12 @@ export default function Home() {
 			{hubReady ? null : <HubStartupScreen {...startup} />}
 			{/* Outside the gate: the startup mismatch check can fire before App mounts. */}
 			<HubUpdateRequiredDialog />
-		</>
+		</LocaleProvider>
 	);
 }
 
 function App() {
+	const { locale, t } = useLocale();
 	const [initialThreadId] = useState(makeThreadId);
 	// Outlive keyed chat panes without re-rendering the app on every keystroke.
 	const { current: promptDrafts } = useRef(new PromptDraftCache());
@@ -759,8 +765,8 @@ function App() {
 				toast({
 					title:
 						environmentId === LOCAL_WORKSPACE_ENVIRONMENT_ID
-							? "Unable to switch to Local"
-							: "Unable to connect to SSH host",
+							? t("page.unableSwitchLocal")
+							: t("page.unableConnectSsh"),
 					description: error instanceof Error ? error.message : String(error),
 					variant: "destructive",
 				});
@@ -872,9 +878,8 @@ function App() {
 				const draft = thread && promptDrafts.get(thread.id);
 				if (draft && (draft.text.trim() || draft.attachments.length)) {
 					toast({
-						title: "Your cloud draft is unchanged",
-						description:
-							"Send or clear it before restoring the handoff prompt.",
+						title: t("page.cloudDraftUnchanged"),
+						description: t("page.cloudDraftUnchangedDescription"),
 					});
 					return { opened: false };
 				}
@@ -1082,7 +1087,7 @@ function App() {
 					},
 				);
 				if (!session) {
-					throw new Error("The session for this run is no longer available.");
+					throw new Error(t("page.sessionNoLongerAvailable"));
 				}
 				if (
 					!isExpectedHandoffSourceActive(
@@ -1109,7 +1114,7 @@ function App() {
 			} catch (error) {
 				if (!options.silent) {
 					toast({
-						title: "Unable to open run",
+						title: t("page.unableOpenRun"),
 						description: humanizeCloudSessionError(
 							error instanceof Error ? error.message : String(error),
 						),
@@ -1150,10 +1155,10 @@ function App() {
 					...toastFields,
 					action: connectUrl ? (
 						<ToastAction
-							altText="Connect GitHub"
+							altText={t("page.connectGitHub")}
 							onClick={() => void openExternalUrl(connectUrl)}
 						>
-							Connect GitHub
+							{t("page.connectGitHub")}
 						</ToastAction>
 					) : undefined,
 				}),

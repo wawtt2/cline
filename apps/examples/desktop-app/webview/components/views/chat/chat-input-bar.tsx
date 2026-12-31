@@ -43,6 +43,7 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
+import { useLocale } from "@/contexts/locale-context";
 import { useWorkspace } from "@/contexts/workspace-context";
 import type { PromptInQueue } from "@/hooks/chat-session/types";
 import { useFeatureFlags } from "@/hooks/use-feature-flags";
@@ -425,6 +426,7 @@ function ChatInputBarImpl({
 	onOpenLocalModels,
 	summary,
 }: ChatInputBarProps) {
+	const { t } = useLocale();
 	// The composer compacts by its own width rather than the window's: beside
 	// the workspace panel it can be narrow in a wide window, and a container
 	// query would turn the settings row into the containing block for the
@@ -1518,21 +1520,21 @@ function ChatInputBarImpl({
 							}
 							placeholder={
 								speechInputProcessing
-									? "Transcribing voice input…"
+									? t("chat.placeholderTranscribing")
 									: needsCloudRepository
-										? "Choose a repository"
+										? t("chat.placeholderChooseRepository")
 										: (placeholder ??
 											(isBusy && variant !== "welcome"
 												? isCompacting
-													? "Compacting... click Stop to cancel"
+													? t("chat.placeholderCompacting")
 													: promptsInQueue.length > 0
-														? "Agent is working... submit to queue another message, or Enter to send the first message from the queue"
-														: "Agent is working... submit to queue another message"
+														? t("chat.placeholderWorkingQueue")
+														: t("chat.placeholderWorking")
 												: executionTarget === "cloud"
-													? "Describe what Cline should do in this repository."
+													? t("chat.placeholderCloud")
 													: variant === "welcome"
-														? "Ask to make changes, @mention files, reference #PRs, or run /commands."
-														: "Enter your question or type / for commands or @ for context"))
+														? t("chat.placeholder")
+														: t("chat.placeholderConversation")))
 							}
 							readOnly={speechInputActive || readOnly}
 							ref={promptInputRef}
@@ -1550,12 +1552,12 @@ function ChatInputBarImpl({
 									aria-live="polite"
 									className="max-w-40 text-right text-[11px] leading-4 text-muted-foreground"
 								>
-									Repository required
+									{t("chat.repositoryRequired")}
 								</span>
 							) : null}
 							{canAbort && (
 								<AgentComposerStopButton
-									aria-label="Stop agent"
+									aria-label={t("chat.stopAgent")}
 									variant={variant}
 									onClick={onAbort}
 									title="Stop the agent (Esc)"
@@ -1592,13 +1594,13 @@ function ChatInputBarImpl({
 							) : null}
 							{(!isBusy || canSend) && (
 								<AgentComposerSendButton
-									aria-label="Send message"
+									aria-label={t("chat.sendMessage")}
 									variant={variant}
 									disabled={!canSend}
 									onClick={handleSend}
 									title={
 										needsCloudRepository
-											? "Choose a repository"
+											? t("chat.placeholderChooseRepository")
 											: "Send (Enter)"
 									}
 									type="button"
@@ -1624,7 +1626,7 @@ function ChatInputBarImpl({
 							>
 								{attachment.isImage ? "image:" : "file:"} {attachment.name}
 								<button
-									aria-label={`Remove ${attachment.name}`}
+									aria-label={t("chat.removeAttachment", { name: attachment.name })}
 									className="rounded-sm p-0.5 text-muted-foreground hover:bg-surface-hover hover:text-foreground"
 									onClick={() => onRemoveAttachment(attachment.id)}
 									type="button"
@@ -1727,14 +1729,14 @@ function ChatInputBarImpl({
 						value={EFFORT_LEVELS[effortIndex]?.value ?? "low"}
 					>
 						<SelectTrigger
-							aria-label="Thinking level"
+							aria-label={t("chat.thinkingLevel")}
 							className="gap-1.5 border-0 px-2 text-sm shadow-none data-[size=sm]:h-7 [&>svg:last-child]:hidden group-data-[compact]/composer:size-7 group-data-[compact]/composer:shrink-0 group-data-[compact]/composer:justify-center group-data-[compact]/composer:p-0 bg-transparent! hover:bg-surface-hover!"
 							size="sm"
 							title={
 								cloudSettingsLocked
-									? "Thinking level is fixed when a cloud session starts"
+									? t("chat.thinkingLevelFixed")
 									: modelSupportsReasoning === false
-										? "The selected model does not report reasoning support"
+										? t("chat.modelDoesNotReportReasoning")
 										: undefined
 							}
 						>
@@ -1847,6 +1849,7 @@ const ModelSelector = memo(function ModelSelector({
 	/** Opens Settings → Providers; adds a "set up another provider" row when set. */
 	onOpenModelSettings?: () => void;
 }) {
+	const { t } = useLocale();
 	const [providerModels, setProviderModels] = useState<
 		Record<string, string[]>
 	>(includeCloudModels ? {} : FALLBACK_PROVIDER_MODELS);
@@ -2434,15 +2437,15 @@ const ModelSelector = memo(function ModelSelector({
 			?.label ?? resolvedModel;
 	const renderProviderSelect = (triggerClassName: string) => (
 		<SearchCombobox
-			ariaLabel="Provider"
+			ariaLabel={t("common.provider")}
 			className={triggerClassName}
 			disabled={isBusy || providers.length === 0}
-			emptyText="No providers found."
+			emptyText={t("chat.noProvidersFound")}
 			onValueChange={handleProviderSelect}
 			options={providerOptions}
-			placeholder="Provider"
+			placeholder={t("common.provider")}
 			placement="top"
-			searchPlaceholder="Search providers"
+			searchPlaceholder={t("chat.searchProviders")}
 			value={resolvedProvider}
 		/>
 	);
@@ -2451,10 +2454,10 @@ const ModelSelector = memo(function ModelSelector({
 		closeMobileMenu = false,
 	) => (
 		<SearchCombobox
-			ariaLabel="Model"
+			ariaLabel={t("common.model")}
 			className={triggerClassName}
 			disabled={isBusy || visibleModelPicker.options.length === 0}
-			emptyText="No models found."
+			emptyText={t("chat.noModelsFound")}
 			onOpen={refreshActiveProviderModels}
 			onValueChange={(value) => {
 				handleModelSelect(value);
@@ -2462,9 +2465,9 @@ const ModelSelector = memo(function ModelSelector({
 			}}
 			options={visibleModelPicker.options}
 			panelWidth="20rem"
-			placeholder="Model"
+			placeholder={t("common.model")}
 			placement="top"
-			searchPlaceholder="Search models"
+			searchPlaceholder={t("chat.searchModels")}
 			sections={visibleModelPicker.sections}
 			value={resolvedModel}
 		/>
@@ -2481,7 +2484,7 @@ const ModelSelector = memo(function ModelSelector({
 				onClick={refreshActiveProviderModels}
 				type="button"
 			>
-				Could not load cloud models. Retry
+				{t("chat.couldNotLoadCloudModels")}
 			</button>
 		);
 	}
@@ -2490,7 +2493,7 @@ const ModelSelector = memo(function ModelSelector({
 			<button
 				aria-expanded={mobileOpen}
 				aria-haspopup="dialog"
-				aria-label="Model and provider"
+				aria-label={t("chat.modelAndProvider")}
 				className="hidden size-7 shrink-0 items-center justify-center rounded-md text-foreground hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 group-data-[compact]/composer:inline-flex"
 				disabled={isBusy || providers.length === 0}
 				onClick={() => setMobileOpen((current) => !current)}
@@ -2503,7 +2506,7 @@ const ModelSelector = memo(function ModelSelector({
 			{mobileOpen ? (
 				<>
 					<button
-						aria-label="Close model selector"
+						aria-label={t("chat.closeModelSelector")}
 						className="fixed inset-0 z-40 hidden cursor-default opacity-0 group-data-[compact]/composer:block"
 						onClick={() => setMobileOpen(false)}
 						type="button"

@@ -3,7 +3,10 @@
 import { Download, LoaderCircle } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { useLocale } from "@/contexts/locale-context";
 import { useArtifactResource } from "@/hooks/use-artifact-resource";
+import { en, zhCN } from "@/lib/i18n-ext/chat-sessions";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
 
 export function ArtifactDownload({
 	sessionId,
@@ -18,13 +21,19 @@ export function ArtifactDownload({
 	className?: string;
 	children?: (control: ReactNode) => ReactNode;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const { accountReady, state, open } = useArtifactResource({
 		sessionId,
 		reference: { type: "artifact", artifactId },
 	});
 	const busy = state.status === "loading";
 	const failed = state.status === "error";
-	const label = busy ? "Preparing…" : failed ? "Retry download" : "Download";
+	const label = busy
+		? te("chatSessions.download.preparing")
+		: failed
+			? te("chatSessions.download.retry")
+			: te("chatSessions.download.download");
 	const control = (
 		<>
 			<Button
@@ -55,7 +64,7 @@ export function ArtifactDownload({
 			</Button>
 			{failed && (
 				<output className={iconOnly ? "sr-only" : "text-destructive"}>
-					Could not download this file.
+					{te("chatSessions.download.failed")}
 				</output>
 			)}
 		</>

@@ -1,6 +1,7 @@
 import { Switch } from "@cline/ui";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useLocale } from "@/contexts/locale-context";
 import {
 	DESKTOP_NOTIFICATION_EVENT_TYPES,
 	type DesktopNotificationEventType,
@@ -11,30 +12,34 @@ import {
 	requestDesktopNotificationPermission,
 	writeDesktopNotificationSettings,
 } from "@/lib/desktop-notifications";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
+import { en, zhCN } from "@/lib/i18n-ext/settings-core";
 
-const EVENT_COPY: Record<
+const EVENT_COPY_KEYS: Record<
 	DesktopNotificationEventType,
 	{ label: string; description: string }
 > = {
 	taskCompletion: {
-		label: "Task completed",
-		description: "When Cline finishes a task or turn.",
+		label: "settingsCore.taskCompletionLabel",
+		description: "settingsCore.taskCompletionDescription",
 	},
 	approvalNeeded: {
-		label: "Approval needed",
-		description: "When a tool is waiting for your approval.",
+		label: "settingsCore.approvalNeededLabel",
+		description: "settingsCore.approvalNeededDescription",
 	},
 	questionAsked: {
-		label: "Question asked",
-		description: "When Cline needs an answer before continuing.",
+		label: "settingsCore.questionAskedLabel",
+		description: "settingsCore.questionAskedDescription",
 	},
 	sessionError: {
-		label: "Session error",
-		description: "When a task stops because of an error.",
+		label: "settingsCore.sessionErrorLabel",
+		description: "settingsCore.sessionErrorDescription",
 	},
 };
 
 export function NotificationSettings() {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const [settings, setSettings] = useState<DesktopNotificationSettings>(
 		readDesktopNotificationSettings,
 	);
@@ -81,10 +86,12 @@ export function NotificationSettings() {
 	const permissionControl =
 		permission === "granted" ? (
 			<span className="shrink-0 text-xs font-medium text-muted-foreground">
-				Allowed by system
+				{te("settingsCore.allowedBySystem")}
 			</span>
 		) : permission === "unsupported" ? null : permission === null ? (
-			<span className="shrink-0 text-xs text-muted-foreground">Checking…</span>
+			<span className="shrink-0 text-xs text-muted-foreground">
+				{te("settingsCore.checking")}
+			</span>
 		) : (
 			<Button
 				disabled={requestingPermission}
@@ -93,7 +100,9 @@ export function NotificationSettings() {
 				type="button"
 				variant="outline"
 			>
-				{permission === "denied" ? "Check permission" : "Allow notifications"}
+				{permission === "denied"
+					? te("settingsCore.checkPermission")
+					: te("settingsCore.allowNotifications")}
 			</Button>
 		);
 
@@ -106,15 +115,14 @@ export function NotificationSettings() {
 			<div className="flex items-center justify-between gap-5 max-[720px]:flex-col max-[720px]:items-stretch">
 				<div className="flex flex-col gap-1">
 					<p className="text-base font-semibold text-foreground">
-						Desktop notifications
+						{te("settingsCore.desktopNotifications")}
 					</p>
 					<p className="text-sm text-muted-foreground">
-						Notify only while the Cline window is in the background. Clicking a
-						notification opens its session.
+						{te("settingsCore.desktopNotificationsDescription")}
 					</p>
 					{permission === "denied" ? (
 						<p className="mt-1 text-xs text-destructive">
-							Notifications are blocked in system settings.
+							{te("settingsCore.notificationsBlocked")}
 						</p>
 					) : null}
 				</div>
@@ -122,12 +130,16 @@ export function NotificationSettings() {
 			</div>
 			<div className="mt-4 rounded-lg border bg-card px-4">
 				<div className="grid grid-cols-[minmax(0,1fr)_5rem_4rem] items-center gap-3 border-b py-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-					<span>Event</span>
-					<span className="text-center">Notify</span>
-					<span className="text-center">Sound</span>
+					<span>{te("settingsCore.eventColumn")}</span>
+					<span className="text-center">{te("settingsCore.notifyColumn")}</span>
+					<span className="text-center">{te("settingsCore.soundColumn")}</span>
 				</div>
 				{DESKTOP_NOTIFICATION_EVENT_TYPES.map((eventType) => {
-					const copy = EVENT_COPY[eventType];
+					const copyKeys = EVENT_COPY_KEYS[eventType];
+					const copy = {
+						label: te(copyKeys.label),
+						description: te(copyKeys.description),
+					};
 					const preference = settings[eventType];
 					return (
 						<div
@@ -144,7 +156,7 @@ export function NotificationSettings() {
 							</div>
 							<div className="flex justify-center">
 								<Switch
-									aria-label={`${copy.label} notifications`}
+									aria-label={`${copy.label} ${te("settingsCore.notificationsSuffix")}`}
 									checked={preference.enabled}
 									onCheckedChange={(checked) =>
 										updatePreference(eventType, "enabled", checked)
@@ -153,7 +165,7 @@ export function NotificationSettings() {
 							</div>
 							<div className="flex justify-center">
 								<Switch
-									aria-label={`${copy.label} sound`}
+									aria-label={`${copy.label} ${te("settingsCore.soundSuffix")}`}
 									checked={preference.sound}
 									disabled={!preference.enabled}
 									onCheckedChange={(checked) =>

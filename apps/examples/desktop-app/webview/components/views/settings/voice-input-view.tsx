@@ -22,6 +22,9 @@ import type {
 import { cn } from "@/lib/utils";
 import { PageFrame, PageHeader } from "../page-layout";
 import { AudioModelBadges } from "./audio-model-badges";
+import { useLocale } from "@/contexts/locale-context";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
+import { en as settingsProvidersEn, zhCN as settingsProvidersZhCN } from "@/lib/i18n-ext/settings-providers";
 
 type VoiceProviderEntry = {
 	provider: Provider;
@@ -40,6 +43,8 @@ export function VoiceInputContent({
 }: {
 	onOpenModelProviders: () => void;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(settingsProvidersEn, settingsProvidersZhCN)(locale);
 	const [initialCatalog] = useState(readVoiceInputCatalog);
 	const [providers, setProviders] = useState<Provider[] | null>(
 		initialCatalog?.providers ?? null,
@@ -69,7 +74,7 @@ export function VoiceInputContent({
 							};
 						} catch {
 							errors.push(
-								`Could not verify voice models for ${provider.name}.`,
+								te("settingsProviders.voice.verifyFailed", { name: provider.name }),
 							);
 							return { ...provider, modelList: [] };
 						}
@@ -159,8 +164,8 @@ export function VoiceInputContent({
 	const header = (
 		<>
 			<PageHeader
-				description="Speak instead of typing: the microphone in chat transcribes your voice with the model chosen here. Text appears as you speak; Stop ends the live session."
-				title="Voice input"
+				description={te("settingsProviders.voice.description")}
+				title={te("settingsProviders.voice.title")}
 			/>
 			{providers !== null &&
 			voiceInput &&
@@ -168,12 +173,12 @@ export function VoiceInputContent({
 				(model) => model.id === voiceInput.modelId,
 			) ? (
 				<p className="mb-4 text-sm text-destructive" role="alert">
-					Choose a streaming transcription model to use live voice input.
+					{te("settingsProviders.voice.chooseModelAlert")}
 				</p>
 			) : null}
 			{modelErrors.length > 0 ? (
 				<p className="mb-4 text-sm text-destructive" role="alert">
-					{modelErrors.join(" ")} Reopen Voice settings to retry.
+					{modelErrors.join(" ")} {te("settingsProviders.voice.retryHint")}
 				</p>
 			) : null}
 		</>
@@ -183,7 +188,7 @@ export function VoiceInputContent({
 		return (
 			<PageFrame>
 				{header}
-				<p className="text-sm text-muted-foreground">Loading providers...</p>
+				<p className="text-sm text-muted-foreground">{te("settingsProviders.voice.loadingProviders")}</p>
 			</PageFrame>
 		);
 	}
@@ -193,7 +198,7 @@ export function VoiceInputContent({
 			<PageFrame>
 				{header}
 				<p className="text-sm text-destructive">
-					Failed to load providers: {loadError}
+					{te("settingsProviders.voice.loadFailed", { error: loadError })}
 				</p>
 			</PageFrame>
 		);
@@ -208,18 +213,16 @@ export function VoiceInputContent({
 					<Mic aria-hidden="true" className="size-6 text-muted-foreground" />
 					<p className="text-base font-medium text-foreground">
 						{hasConnected
-							? "None of your configured providers offer streaming speech-to-text models"
-							: "Voice input needs a configured model provider"}
+							? te("settingsProviders.voice.emptyConnected")
+							: te("settingsProviders.voice.emptyNone")}
 					</p>
 					<p className="text-sm text-muted-foreground">
 						{voiceCapableProviderNames.length > 0
-							? `Connect a provider with streaming transcription models — for example ${voiceCapableProviderNames
-									.slice(0, 4)
-									.join(", ")} — and this page unlocks automatically.`
-							: "Connect a provider with streaming transcription models and this page unlocks automatically."}
+							? te("settingsProviders.voice.emptyHintWithExamples", { examples: voiceCapableProviderNames.slice(0, 4).join(", ") })
+							: te("settingsProviders.voice.emptyHint")}
 					</p>
 					<Button onClick={onOpenModelProviders} size="sm" type="button">
-						Open Model Providers
+						{te("settingsProviders.voice.openModelProviders")}
 					</Button>
 				</div>
 			</PageFrame>
@@ -234,16 +237,13 @@ export function VoiceInputContent({
 			<section className="max-w-2xl">
 				<div className="flex items-center justify-between gap-5 border-y py-4">
 					<div className="flex flex-col gap-1">
-						<p className="text-base font-semibold text-foreground">
-							Enable voice input
-						</p>
+						<p className="text-base font-semibold text-foreground">{te("settingsProviders.voice.enableTitle")}</p>
 						<p className="text-sm text-muted-foreground">
-							Turns on the microphone button in chat. A default model is
-							preselected — adjust it below.
+							{te("settingsProviders.voice.enableDesc")}
 						</p>
 					</div>
 					<Switch
-						aria-label="Enable voice input"
+						aria-label={te("settingsProviders.voice.enableTitle")}
 						checked={enabled}
 						disabled={saving}
 						onCheckedChange={(checked) => {
@@ -255,16 +255,14 @@ export function VoiceInputContent({
 
 				{saveError ? (
 					<p className="mt-3 text-xs text-destructive" role="alert">
-						Failed to save voice input settings: {saveError}
+						{te("settingsProviders.voice.saveFailed", { error: saveError })}
 					</p>
 				) : null}
 
 				{enabled ? (
 					<>
 						<div className="mt-6">
-							<p className="mb-2 text-sm font-semibold text-foreground">
-								Provider
-							</p>
+							<p className="mb-2 text-sm font-semibold text-foreground">{te("settingsProviders.voice.providerLabel")}</p>
 							<div className="flex flex-wrap gap-2">
 								{voiceProviders.map(({ provider }) => {
 									const isSelected = voiceInput?.providerId === provider.id;
@@ -291,11 +289,9 @@ export function VoiceInputContent({
 
 						{selectedEntry ? (
 							<div className="mt-6">
-								<p className="mb-2 text-sm font-semibold text-foreground">
-									Model
-								</p>
+								<p className="mb-2 text-sm font-semibold text-foreground">{te("settingsProviders.voice.modelLabel")}</p>
 								<div
-									aria-label="Voice input model"
+									aria-label={te("settingsProviders.voice.voiceInputModelAria")}
 									className="overflow-hidden rounded-lg border"
 									role="radiogroup"
 								>
@@ -343,9 +339,7 @@ export function VoiceInputContent({
 														</span>
 														<AudioModelBadges model={model} />
 														{isDefault ? (
-															<span className="shrink-0 text-[0.625rem] font-medium uppercase tracking-wide text-muted-foreground">
-																Default
-															</span>
+															<span className="shrink-0 text-[0.625rem] font-medium uppercase tracking-wide text-muted-foreground">{te("settingsProviders.voice.defaultBadge")}</span>
 														) : null}
 													</div>
 													<p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">

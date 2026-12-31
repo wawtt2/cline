@@ -71,6 +71,7 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useLocale } from "@/contexts/locale-context";
 import { useFeatureFlags } from "@/hooks/use-feature-flags";
 import { toast } from "@/hooks/use-toast";
 import { isClineManagedProvider } from "@/lib/cline-provider-stage";
@@ -81,6 +82,8 @@ import {
 	loadProviderModelCatalog,
 	loadProviderModels,
 } from "@/lib/provider-model-catalog";
+import { en, zhCN } from "@/lib/i18n-ext/schedules-customize";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
 import { preserveRoutineCron } from "@/lib/routine-schedule-cron";
 import { routineScheduleTimezone } from "@/lib/routine-schedule-timezone";
 import { cn } from "@/lib/utils";
@@ -91,6 +94,11 @@ import {
 	PageHeader,
 } from "../page-layout";
 import { ROUTINE_TEMPLATES, type RoutineTemplate } from "./routine-templates";
+
+type ExtTranslate = (
+	key: string,
+	vars?: Record<string, string | number>,
+) => string;
 
 type DateTimeValue = number | string;
 
@@ -180,13 +188,13 @@ const FALLBACK_PROVIDER_MODELS: Record<string, string[]> = {
 };
 
 const WEEKDAY_OPTIONS = [
-	{ label: "Mon", value: "MON" },
-	{ label: "Tue", value: "TUE" },
-	{ label: "Wed", value: "WED" },
-	{ label: "Thu", value: "THU" },
-	{ label: "Fri", value: "FRI" },
-	{ label: "Sat", value: "SAT" },
-	{ label: "Sun", value: "SUN" },
+	{ value: "MON" },
+	{ value: "TUE" },
+	{ value: "WED" },
+	{ value: "THU" },
+	{ value: "FRI" },
+	{ value: "SAT" },
+	{ value: "SUN" },
 ] as const;
 
 interface RoutineFormState {
@@ -255,15 +263,20 @@ function getScheduleProviderModel(schedule: RoutineSchedule): {
 	};
 }
 
-function formatExecutionResult(execution?: RoutineExecution): string {
+function formatExecutionResult(
+	te: ExtTranslate,
+	execution?: RoutineExecution,
+): string {
 	if (!execution) {
 		return "-";
 	}
-	const status = execution.status?.trim() || "unknown";
+	const status = execution.status?.trim() || te("schedule.unknownStatus");
 	const timestamp =
 		execution.endedAt ?? execution.startedAt ?? execution.triggeredAt;
 	const when = formatDateTime(timestamp);
-	return when === "-" ? status : `${status} at ${when}`;
+	return when === "-"
+		? status
+		: te("schedule.executionAt", { status, when });
 }
 
 function asTrimmedFormString(value: unknown): string {
@@ -300,19 +313,19 @@ function normalizeScheduleDays(days: string[]): string[] {
 	);
 }
 
-function formatScheduleDays(days: string[]): string {
+function formatScheduleDays(te: ExtTranslate, days: string[]): string {
 	const normalized = normalizeScheduleDays(days);
 	if (normalized.length === WEEKDAY_OPTIONS.length) {
-		return "Every day";
+		return te("schedule.everyDay");
 	}
 	if (normalized.join(",") === ["MON", "TUE", "WED", "THU", "FRI"].join(",")) {
-		return "Weekdays";
+		return te("schedule.weekdays");
 	}
 	return normalized
-		.map(
-			(value) =>
-				WEEKDAY_OPTIONS.find((option) => option.value === value)?.label ??
-				value,
+		.map((value) =>
+			WEEKDAY_OPTIONS.some((option) => option.value === value)
+				? te(`schedule.weekday.${value}`)
+				: value,
 		)
 		.join(", ");
 }
@@ -375,16 +388,25 @@ function formatExecutionTimestamp(execution: RoutineExecution): string {
 	);
 }
 
-function formatScheduleTrigger(schedule: RoutineSchedule): string {
+function formatScheduleTrigger(
+	te: ExtTranslate,
+	schedule: RoutineSchedule,
+): string {
 	if (schedule.cronPattern === ONE_TIME_SCHEDULE_CRON_PATTERN) {
-		return `Once · ${formatDateTime(getOneTimeScheduleRunAt(schedule))}`;
+		return te("schedule.triggerOnce", {
+			when: formatDateTime(getOneTimeScheduleRunAt(schedule)),
+		});
 	}
 	const parsed = parseCronPattern(schedule.cronPattern);
+	const time = formatScheduleTime(parsed.scheduleHour, parsed.scheduleMinute);
 	const label =
 		parsed.scheduleType === "daily"
-			? `Daily · ${formatScheduleTime(parsed.scheduleHour, parsed.scheduleMinute)}`
-			: `${formatScheduleDays(parsed.scheduleDays)} · ${formatScheduleTime(parsed.scheduleHour, parsed.scheduleMinute)}`;
-	return schedule.timezone ? `${label} · ${schedule.timezone}` : label;
+			? te("schedule.triggerDaily", { time })
+			: te("schedule.triggerCustom", {
+					days: formatScheduleDays(te, parsed.scheduleDays),
+					time,
+				});
+	return schedule.timezone ? `${label} 路 ${schedule.timezone}` : label;
 }
 
 function getOneTimeScheduleRunAt(
@@ -505,6 +527,8 @@ export function RoutineSchedulesContent({
 }: {
 	onOpenSession?: (sessionId: string) => void | Promise<void>;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const [schedules, setSchedules] = useState<RoutineSchedule[]>(
 		() => routineOverviewCache?.schedules ?? [],
 	);
@@ -530,7 +554,7 @@ export function RoutineSchedulesContent({
 		ReadonlySet<string>
 	>(new Set());
 	// Ref mirrors busyScheduleIds so a second click on the same row is
-	// rejected synchronously — two rapid clicks can both fire before React
+	// rejected synchronously 鈥?two rapid clicks can both fire before React
 	// re-renders the disabled state, and state alone can't distinguish them.
 	const busyScheduleIdsRef = useRef<Set<string>>(new Set());
 	// Guards the run-now follow-up: an auto-navigation into the started
@@ -594,7 +618,7 @@ export function RoutineSchedulesContent({
 		scheduleHour: "9",
 		scheduleMinute: "0",
 		scheduleDays: ["MON", "TUE", "WED", "THU", "FRI"],
-		prompt: "Review PRs opened yesterday and summarize issues.",
+		prompt: te("schedule.defaultPrompt"),
 		provider: "cline",
 		model: CLINE_DEFAULT_MODEL_ID,
 		workspaceRoot: "",
@@ -878,19 +902,23 @@ export function RoutineSchedulesContent({
 			});
 			// A reply without an execution means no run was enqueued (the
 			// schedule may have been disabled or deleted since the page
-			// loaded) — say so instead of confirming a start.
+			// loaded) 鈥?say so instead of confirming a start.
 			if (!reply?.execution) {
 				toast({
-					title: "Run not started",
-					description: `"${schedule.name}" did not queue a run — the schedule may be disabled or deleted.`,
+					title: te("schedule.runNotStartedTitle"),
+					description: te("schedule.runNotStartedDescription", {
+						name: schedule.name,
+					}),
 					variant: "destructive",
 				});
 				await refreshSchedules({ showLoading: false });
 				return;
 			}
 			toast({
-				title: "Run started",
-				description: `"${schedule.name}" was queued to run now.`,
+				title: te("schedule.runStartedTitle"),
+				description: te("schedule.runStartedDescription", {
+					name: schedule.name,
+				}),
 			});
 			// The trigger queues the run and returns before the runner starts
 			// the agent session, so the session id usually is not attached
@@ -930,7 +958,7 @@ export function RoutineSchedulesContent({
 			const message = error instanceof Error ? error.message : String(error);
 			setErrorMessage(message);
 			toast({
-				title: "Failed to start run",
+				title: te("schedule.runFailedTitle"),
 				description: message,
 				variant: "destructive",
 			});
@@ -997,8 +1025,7 @@ export function RoutineSchedulesContent({
 				"THU",
 				"FRI",
 			],
-			prompt:
-				template?.prompt ?? "Review PRs opened yesterday and summarize issues.",
+			prompt: template?.prompt ?? te("schedule.defaultPrompt"),
 			provider: preferredProvider,
 			model: preferredModel,
 			workspaceRoot: context.workspaceRoot || context.cwd,
@@ -1048,13 +1075,13 @@ export function RoutineSchedulesContent({
 	const submitCreateForm = async () => {
 		const name = asTrimmedFormString(createForm.name);
 		if (!name) {
-			setCreateFormError("Routine name is required.");
+			setCreateFormError(te("schedule.errorNameRequired"));
 			return;
 		}
 		const runAt =
 			createForm.scheduleType === "once" ? buildRunAt(createForm) : undefined;
 		if (createForm.scheduleType === "once" && (!runAt || runAt <= Date.now())) {
-			setCreateFormError("Choose a one-time date and time in the future.");
+			setCreateFormError(te("schedule.errorFutureOnce"));
 			return;
 		}
 		const editedCronPattern =
@@ -1082,17 +1109,17 @@ export function RoutineSchedulesContent({
 					)
 				: editedCronPattern;
 		if (createForm.scheduleType === "weekly" && !cronPattern) {
-			setCreateFormError("Select at least one weekday.");
+			setCreateFormError(te("schedule.errorWeekday"));
 			return;
 		}
 		const prompt = asTrimmedFormString(createForm.prompt);
 		if (!prompt) {
-			setCreateFormError("Prompt is required.");
+			setCreateFormError(te("schedule.errorPromptRequired"));
 			return;
 		}
 		const workspaceRoot = asTrimmedFormString(createForm.workspaceRoot);
 		if (!workspaceRoot) {
-			setCreateFormError("Workspace is required.");
+			setCreateFormError(te("schedule.errorWorkspaceRequired"));
 			return;
 		}
 		const provider =
@@ -1100,7 +1127,7 @@ export function RoutineSchedulesContent({
 			availableProviders[0] ||
 			(clineRemoved ? "" : "cline");
 		if (!provider) {
-			setCreateFormError("Choose a provider.");
+			setCreateFormError(te("schedule.errorProviderRequired"));
 			return;
 		}
 		setCreateFormError(null);
@@ -1231,15 +1258,15 @@ export function RoutineSchedulesContent({
 	return (
 		<PageFrame>
 			<PageHeader
-				description="Run agents on cron schedules for recurring automations like daily summaries and code reviews."
-				title="Schedule"
+				description={te("schedule.description")}
+				title={te("schedule.title")}
 				meta={<CommandBadge>cline schedule</CommandBadge>}
 				actions={
 					<>
 						<Button
 							variant="outline"
 							size="sm"
-							aria-label="Refresh schedules"
+							aria-label={te("schedule.refreshSchedules")}
 							onClick={() => void refreshSchedules()}
 							disabled={isLoading}
 						>
@@ -1249,7 +1276,7 @@ export function RoutineSchedulesContent({
 						</Button>
 						<Button size="sm" onClick={() => void openCreateDialog()}>
 							<Plus className="h-4 w-4" />
-							New Schedule
+							{te("schedule.newSchedule")}
 						</Button>
 					</>
 				}
@@ -1262,12 +1289,9 @@ export function RoutineSchedulesContent({
 			)}
 
 			{isLoading ? (
-				<PageEmptyState>Loading schedules...</PageEmptyState>
+				<PageEmptyState>{te("schedule.loading")}</PageEmptyState>
 			) : sortedSchedules.length === 0 ? (
-				<PageEmptyState>
-					No schedules yet. Start from a suggestion below, or create your own
-					with New Schedule.
-				</PageEmptyState>
+				<PageEmptyState>{te("schedule.empty")}</PageEmptyState>
 			) : (
 				<div className="flex flex-col gap-3">
 					{sortedSchedules.map((schedule) => {
@@ -1327,7 +1351,7 @@ export function RoutineSchedulesContent({
 										{schedule.mode}
 									</span>
 									<span className="rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground">
-										{formatScheduleTrigger(schedule)}
+										{formatScheduleTrigger(te, schedule)}
 									</span>
 									<div className="flex-1" />
 									<div className="flex items-center gap-1">
@@ -1337,14 +1361,14 @@ export function RoutineSchedulesContent({
 													variant="ghost"
 													size="icon"
 													className="size-7"
-													aria-label={`Edit ${schedule.name}`}
+													aria-label={te("schedule.edit", { name: schedule.name })}
 													onClick={() => openEditDialog(schedule)}
 													disabled={isBusy}
 												>
 													<Pencil className="size-4" />
 												</Button>
 											</TooltipTrigger>
-											<TooltipContent>Edit schedule</TooltipContent>
+											<TooltipContent>{te("schedule.editSchedule")}</TooltipContent>
 										</Tooltip>
 										<Tooltip>
 											<TooltipTrigger asChild>
@@ -1352,7 +1376,7 @@ export function RoutineSchedulesContent({
 													variant="ghost"
 													size="icon"
 													className="size-7"
-													aria-label={`Run ${schedule.name} now`}
+													aria-label={te("schedule.runNowNamed", { name: schedule.name })}
 													onClick={() => void triggerSchedule(schedule)}
 													disabled={isBusy}
 												>
@@ -1363,7 +1387,7 @@ export function RoutineSchedulesContent({
 													)}
 												</Button>
 											</TooltipTrigger>
-											<TooltipContent>Run now</TooltipContent>
+											<TooltipContent>{te("schedule.runNow")}</TooltipContent>
 										</Tooltip>
 										<Tooltip>
 											<TooltipTrigger asChild>
@@ -1373,8 +1397,8 @@ export function RoutineSchedulesContent({
 													className="size-7"
 													aria-label={
 														schedule.enabled
-															? `Pause ${schedule.name}`
-															: `Resume ${schedule.name}`
+															? te("schedule.pauseNamed", { name: schedule.name })
+															: te("schedule.resumeNamed", { name: schedule.name })
 													}
 													onClick={() =>
 														void upsertScheduleEnabled(
@@ -1393,8 +1417,8 @@ export function RoutineSchedulesContent({
 											</TooltipTrigger>
 											<TooltipContent>
 												{schedule.enabled
-													? "Pause schedule"
-													: "Resume schedule"}
+													? te("schedule.pauseSchedule")
+													: te("schedule.resumeSchedule")}
 											</TooltipContent>
 										</Tooltip>
 										<Tooltip>
@@ -1403,14 +1427,14 @@ export function RoutineSchedulesContent({
 													variant="ghost"
 													size="icon"
 													className="size-7"
-													aria-label={`Delete ${schedule.name}`}
+													aria-label={te("schedule.deleteNamed", { name: schedule.name })}
 													onClick={() => setSchedulePendingDelete(schedule)}
 													disabled={isBusy}
 												>
 													<Trash2 className="size-4" />
 												</Button>
 											</TooltipTrigger>
-											<TooltipContent>Delete schedule</TooltipContent>
+											<TooltipContent>{te("schedule.deleteSchedule")}</TooltipContent>
 										</Tooltip>
 										<Tooltip>
 											<TooltipTrigger asChild>
@@ -1420,13 +1444,13 @@ export function RoutineSchedulesContent({
 														void upsertScheduleEnabled(schedule, checked)
 													}
 													disabled={isBusy}
-													aria-label={`Enable ${schedule.name}`}
+													aria-label={te("schedule.enableNamed", { name: schedule.name })}
 												/>
 											</TooltipTrigger>
 											<TooltipContent>
 												{schedule.enabled
-													? "Enabled — click to disable"
-													: "Disabled — click to enable"}
+													? te("schedule.enabledHint")
+													: te("schedule.disabledHint")}
 											</TooltipContent>
 										</Tooltip>
 									</div>
@@ -1434,31 +1458,31 @@ export function RoutineSchedulesContent({
 
 								<div className="mt-2.5 ml-5.5 flex flex-col gap-1 text-xs text-muted-foreground">
 									<p>
-										<span className="text-muted-foreground/70">ID:</span>{" "}
+										<span className="text-muted-foreground/70">{te("schedule.id")}:</span>{" "}
 										{schedule.scheduleId}
 									</p>
 									<p>
-										<span className="text-muted-foreground/70">Prompt:</span>{" "}
+										<span className="text-muted-foreground/70">{te("schedule.prompt")}:</span>{" "}
 										{schedule.prompt}
 									</p>
 									<p>
-										<span className="text-muted-foreground/70">Model:</span>{" "}
+										<span className="text-muted-foreground/70">{te("schedule.model")}:</span>{" "}
 										{formatScheduleModel(schedule)}
 									</p>
 									<p>
-										<span className="text-muted-foreground/70">Last run:</span>{" "}
+										<span className="text-muted-foreground/70">{te("schedule.lastRun")}:</span>{" "}
 										{formatDateTime(schedule.lastRunAt)}
 									</p>
 									<p>
 										<span className="text-muted-foreground/70">
-											Last result:
+											{te("schedule.lastResult")}:
 										</span>{" "}
-										{formatExecutionResult(lastExecution)}
+										{formatExecutionResult(te, lastExecution)}
 									</p>
 									{lastExecution?.sessionId && (
 										<p>
 											<span className="text-muted-foreground/70">
-												Last session:
+												{te("schedule.lastSession")}:
 											</span>{" "}
 											{lastExecution.sessionId}
 										</p>
@@ -1466,25 +1490,24 @@ export function RoutineSchedulesContent({
 									{lastExecution?.errorMessage && (
 										<p className="whitespace-pre-wrap break-words text-destructive">
 											<span className="text-muted-foreground/70">
-												Last error:
+												{te("schedule.lastError")}:
 											</span>{" "}
 											{lastExecution.errorMessage}
 										</p>
 									)}
 									<p>
-										<span className="text-muted-foreground/70">Next run:</span>{" "}
+										<span className="text-muted-foreground/70">{te("schedule.nextRun")}:</span>{" "}
 										{formatDateTime(schedule.nextRunAt || upcoming?.nextRunAt)}
 									</p>
 									{activeExecution && (
 										<p>
-											<span className="text-muted-foreground/70">Active:</span>{" "}
-											{activeExecution.executionId} since{" "}
-											{formatDateTime(activeExecution.startedAt)}
+											<span className="text-muted-foreground/70">{te("schedule.active")}:</span>{" "}
+											{te("schedule.activeSince", { id: activeExecution.executionId, when: formatDateTime(activeExecution.startedAt) })}
 										</p>
 									)}
 									{schedule.tags && schedule.tags.length > 0 && (
 										<p>
-											<span className="text-muted-foreground/70">Tags:</span>{" "}
+											<span className="text-muted-foreground/70">{te("schedule.tags")}:</span>{" "}
 											{schedule.tags.join(", ")}
 										</p>
 									)}
@@ -1498,7 +1521,7 @@ export function RoutineSchedulesContent({
 			{!isLoading && visibleTemplates.length > 0 && (
 				<section className="mt-10">
 					<h2 className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-						Suggested
+						{te("schedule.suggested")}
 					</h2>
 					<div className="mt-3 grid gap-3 sm:grid-cols-2">
 						{visibleTemplates.map((template) => {
@@ -1519,7 +1542,9 @@ export function RoutineSchedulesContent({
 												{template.title}
 											</h3>
 											<span className="shrink-0 rounded-md border border-border px-1.5 py-0.5 text-[10px] text-muted-foreground">
-												{template.scheduleType === "daily" ? "Daily" : "Weekly"}
+												{template.scheduleType === "daily"
+											? te("schedule.frequencyDaily")
+											: te("schedule.frequencyWeekly")}
 											</span>
 										</div>
 										<p className="mt-1 text-xs leading-5 text-muted-foreground">
@@ -1546,33 +1571,33 @@ export function RoutineSchedulesContent({
 					className="flex max-h-[85vh] flex-col sm:max-w-2xl"
 				>
 					<DialogHeader>
-						<DialogTitle>{viewingSchedule?.name ?? "Schedule"}</DialogTitle>
+						<DialogTitle>{viewingSchedule?.name ?? te("schedule.title")}</DialogTitle>
 					</DialogHeader>
 					{viewingSchedule && (
 						<div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
 							<div className="grid grid-cols-1 gap-1.5 text-xs sm:grid-cols-2">
 								<p>
-									<span className="text-muted-foreground/70">Schedule:</span>{" "}
-									{formatScheduleTrigger(viewingSchedule)}
+									<span className="text-muted-foreground/70">{te("schedule.scheduleLabel")}:</span>{" "}
+									{formatScheduleTrigger(te, viewingSchedule)}
 								</p>
 								<p>
-									<span className="text-muted-foreground/70">Mode:</span>{" "}
+									<span className="text-muted-foreground/70">{te("schedule.mode")}:</span>{" "}
 									{viewingSchedule.mode}
 								</p>
 								<p>
-									<span className="text-muted-foreground/70">Model:</span>{" "}
+									<span className="text-muted-foreground/70">{te("schedule.model")}:</span>{" "}
 									{formatScheduleModel(viewingSchedule)}
 								</p>
 								<p>
-									<span className="text-muted-foreground/70">Enabled:</span>{" "}
-									{viewingSchedule.enabled ? "yes" : "no"}
+									<span className="text-muted-foreground/70">{te("schedule.enabled")}:</span>{" "}
+									{viewingSchedule.enabled ? te("schedule.yes") : te("schedule.no")}
 								</p>
 								<p>
-									<span className="text-muted-foreground/70">Last run:</span>{" "}
+									<span className="text-muted-foreground/70">{te("schedule.lastRun")}:</span>{" "}
 									{formatDateTime(viewingSchedule.lastRunAt)}
 								</p>
 								<p>
-									<span className="text-muted-foreground/70">Next run:</span>{" "}
+									<span className="text-muted-foreground/70">{te("schedule.nextRun")}:</span>{" "}
 									{formatDateTime(viewingSchedule.nextRunAt)}
 								</p>
 							</div>
@@ -1582,15 +1607,20 @@ export function RoutineSchedulesContent({
 								{JSON.stringify(viewingSchedule, null, 2)}
 							</pre>
 							<div className="mt-1 flex items-center justify-between">
-								<h3 className="text-sm font-semibold">Runs</h3>
+								<h3 className="text-sm font-semibold">{te("schedule.runs")}</h3>
 								<span className="text-xs text-muted-foreground">
-									{viewingExecutions.length} result
-									{viewingExecutions.length === 1 ? "" : "s"}
+									{viewingExecutions.length === 1
+										? te("schedule.resultsOne", {
+												count: viewingExecutions.length,
+											})
+										: te("schedule.resultsMany", {
+												count: viewingExecutions.length,
+											})}
 								</span>
 							</div>
 							{viewingExecutions.length === 0 ? (
 								<div className="rounded-lg border border-border px-3 py-6 text-center text-sm text-muted-foreground">
-									No runs yet.
+									{te("schedule.noRuns")}
 								</div>
 							) : (
 								<div className="overflow-hidden rounded-lg border border-border">
@@ -1624,7 +1654,7 @@ export function RoutineSchedulesContent({
 												)}
 												<span className="min-w-0 flex-1">
 													<span className="block truncate font-medium capitalize">
-														{execution.status || "Unknown result"}
+														{execution.status || te("schedule.unknownResult")}
 													</span>
 													{execution.errorMessage && (
 														<span className="block whitespace-pre-wrap break-words text-xs text-destructive">
@@ -1651,7 +1681,7 @@ export function RoutineSchedulesContent({
 									type="button"
 									variant="ghost"
 								>
-									Show all {viewingExecutions.length} runs
+									{te("schedule.showAllRuns", { count: viewingExecutions.length })}
 									<ChevronDown className="size-3.5" />
 								</Button>
 							) : null}
@@ -1669,10 +1699,13 @@ export function RoutineSchedulesContent({
 			>
 				<AlertDialogContent>
 					<AlertDialogHeader>
-						<AlertDialogTitle>Delete Routine</AlertDialogTitle>
+						<AlertDialogTitle>{te("schedule.deleteRoutineTitle")}</AlertDialogTitle>
 						<AlertDialogDescription>
-							This will delete "{schedulePendingDelete?.name ?? "this routine"}"
-							and remove future scheduled runs.
+							{te("schedule.deleteRoutineDescription", {
+								name:
+									schedulePendingDelete?.name ??
+									te("schedule.thisRoutine"),
+							})}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>
@@ -1683,7 +1716,7 @@ export function RoutineSchedulesContent({
 									: false
 							}
 						>
-							Cancel
+							{te("schedule.cancel")}
 						</AlertDialogCancel>
 						<AlertDialogAction
 							disabled={
@@ -1697,7 +1730,7 @@ export function RoutineSchedulesContent({
 							}}
 							className={buttonVariants({ variant: "destructive" })}
 						>
-							Delete
+							{te("schedule.delete")}
 						</AlertDialogAction>
 					</AlertDialogFooter>
 				</AlertDialogContent>
@@ -1714,17 +1747,17 @@ export function RoutineSchedulesContent({
 			>
 				<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
 					<DialogHeader>
-						<DialogTitle>Schedule</DialogTitle>
+						<DialogTitle>{te("schedule.title")}</DialogTitle>
 						<DialogDescription>
 							{editingSchedule
-								? "Update this scheduler routine."
-								: "Create a scheduler routine."}
+								? te("schedule.dialogDescriptionEdit")
+								: te("schedule.dialogDescriptionCreate")}
 						</DialogDescription>
 					</DialogHeader>
 
 					<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
 						<div className="sm:col-span-2 space-y-2">
-							<Label htmlFor="routine-name">Name</Label>
+							<Label htmlFor="routine-name">{te("schedule.name")}</Label>
 							<Input
 								id="routine-name"
 								value={createForm.name}
@@ -1734,24 +1767,22 @@ export function RoutineSchedulesContent({
 										name: event.target.value,
 									}))
 								}
-								placeholder="Daily code review"
+								placeholder={te("schedule.namePlaceholder")}
 							/>
 						</div>
 
 						<div className="sm:col-span-2 space-y-3">
-							<Label>Schedule</Label>
+							<Label>{te("schedule.scheduleLabel")}</Label>
 							{editingSchedule &&
 								editingSchedule.cronPattern !==
 									ONE_TIME_SCHEDULE_CRON_PATTERN && (
 									<p className="text-xs text-muted-foreground">
-										Current cron expression:{" "}
-										<code>{editingSchedule.cronPattern}</code>. Changing the
-										timing controls replaces this expression.
+										{te("schedule.currentCron", { cron: editingSchedule.cronPattern })}
 									</p>
 								)}
 							<div className="flex flex-wrap items-end gap-3 rounded-xl border border-border p-3">
 								<div className="min-w-32 flex-1 space-y-2">
-									<Label htmlFor="routine-schedule-type">Frequency</Label>
+									<Label htmlFor="routine-schedule-type">{te("schedule.frequency")}</Label>
 									<Select
 										onValueChange={(value) =>
 											setCreateForm((prev) => ({
@@ -1771,15 +1802,15 @@ export function RoutineSchedulesContent({
 											<SelectValue />
 										</SelectTrigger>
 										<SelectContent>
-											<SelectItem value="daily">Daily</SelectItem>
-											<SelectItem value="weekly">Weekly</SelectItem>
-											<SelectItem value="once">Once</SelectItem>
+											<SelectItem value="daily">{te("schedule.frequencyDaily")}</SelectItem>
+											<SelectItem value="weekly">{te("schedule.frequencyWeekly")}</SelectItem>
+											<SelectItem value="once">{te("schedule.frequencyOnce")}</SelectItem>
 										</SelectContent>
 									</Select>
 								</div>
 								{createForm.scheduleType === "once" && (
 									<div className="min-w-40 flex-1 space-y-2">
-										<Label htmlFor="routine-date">Date</Label>
+										<Label htmlFor="routine-date">{te("schedule.date")}</Label>
 										<Input
 											id="routine-date"
 											min={minimumOnce.date}
@@ -1815,7 +1846,7 @@ export function RoutineSchedulesContent({
 								)}
 								{createForm.scheduleType === "weekly" && (
 									<div className="min-w-44 flex-[1.4] space-y-2">
-										<Label>Days</Label>
+										<Label>{te("schedule.days")}</Label>
 										<DropdownMenu>
 											<DropdownMenuTrigger asChild>
 												<Button
@@ -1823,8 +1854,8 @@ export function RoutineSchedulesContent({
 													variant="outline"
 												>
 													<span className="truncate">
-														{formatScheduleDays(createForm.scheduleDays) ||
-															"Choose days"}
+														{formatScheduleDays(te, createForm.scheduleDays) ||
+															te("schedule.chooseDays")}
 													</span>
 												</Button>
 											</DropdownMenuTrigger>
@@ -1850,7 +1881,7 @@ export function RoutineSchedulesContent({
 														}
 														onSelect={(event) => event.preventDefault()}
 													>
-														{day.label}
+														{te(`schedule.weekday.${day.value}`)}
 													</DropdownMenuCheckboxItem>
 												))}
 											</DropdownMenuContent>
@@ -1858,7 +1889,7 @@ export function RoutineSchedulesContent({
 									</div>
 								)}
 								<div className="min-w-32 flex-1 space-y-2">
-									<Label htmlFor="routine-time">Time</Label>
+									<Label htmlFor="routine-time">{te("schedule.time")}</Label>
 									<Input
 										id="routine-time"
 										min={
@@ -1891,7 +1922,7 @@ export function RoutineSchedulesContent({
 						</div>
 
 						<div className="sm:col-span-2 space-y-2">
-							<Label htmlFor="routine-prompt">Prompt</Label>
+							<Label htmlFor="routine-prompt">{te("schedule.prompt")}</Label>
 							<Textarea
 								id="routine-prompt"
 								value={createForm.prompt}
@@ -1906,7 +1937,7 @@ export function RoutineSchedulesContent({
 						</div>
 
 						<div className="space-y-2">
-							<Label>Provider</Label>
+							<Label>{te("schedule.provider")}</Label>
 							<Combobox
 								items={availableProviders}
 								onValueChange={(value) => {
@@ -1937,7 +1968,7 @@ export function RoutineSchedulesContent({
 									showTrigger
 								/>
 								<ComboboxContent>
-									<ComboboxEmpty>No providers found.</ComboboxEmpty>
+									<ComboboxEmpty>{te("schedule.noProviders")}</ComboboxEmpty>
 									<ComboboxList>
 										{(item) => (
 											<ComboboxItem key={item} value={item}>
@@ -1950,7 +1981,7 @@ export function RoutineSchedulesContent({
 						</div>
 
 						<div className="space-y-2">
-							<Label>Model</Label>
+							<Label>{te("schedule.model")}</Label>
 							<Combobox
 								items={availableModelsForProvider}
 								onValueChange={(value) => {
@@ -1968,7 +1999,7 @@ export function RoutineSchedulesContent({
 									showTrigger
 								/>
 								<ComboboxContent>
-									<ComboboxEmpty>No models found.</ComboboxEmpty>
+									<ComboboxEmpty>{te("schedule.noModels")}</ComboboxEmpty>
 									<ComboboxList>
 										{(item) => (
 											<ComboboxItem key={item} value={item}>
@@ -1981,7 +2012,7 @@ export function RoutineSchedulesContent({
 						</div>
 
 						<div className="sm:col-span-2 space-y-2">
-							<Label htmlFor="routine-workspace">Workspace</Label>
+							<Label htmlFor="routine-workspace">{te("schedule.workspace")}</Label>
 							<Input
 								id="routine-workspace"
 								value={createForm.workspaceRoot}
@@ -1996,7 +2027,7 @@ export function RoutineSchedulesContent({
 
 						<div className="sm:col-span-2 space-y-2">
 							<Label htmlFor="routine-system-prompt">
-								System prompt (optional)
+								{te("schedule.systemPrompt")}
 							</Label>
 							<Textarea
 								id="routine-system-prompt"
@@ -2013,7 +2044,7 @@ export function RoutineSchedulesContent({
 
 						<div className="space-y-2">
 							<Label htmlFor="routine-timeout">
-								Timeout seconds (optional)
+								{te("schedule.timeoutSeconds")}
 							</Label>
 							<Input
 								id="routine-timeout"
@@ -2030,7 +2061,7 @@ export function RoutineSchedulesContent({
 
 						<div className="space-y-2">
 							<Label htmlFor="routine-tags">
-								Tags (comma-separated, optional)
+								{te("schedule.tagsLabel")}
 							</Label>
 							<Input
 								id="routine-tags"
@@ -2058,7 +2089,7 @@ export function RoutineSchedulesContent({
 							onClick={() => setIsCreateOpen(false)}
 							disabled={isCreating}
 						>
-							Cancel
+							{te("schedule.cancel")}
 						</Button>
 						<Button
 							onClick={() => void submitCreateForm()}
@@ -2066,11 +2097,11 @@ export function RoutineSchedulesContent({
 						>
 							{isCreating
 								? editingSchedule
-									? "Saving..."
-									: "Creating..."
+									? te("schedule.saving")
+									: te("schedule.creating")
 								: editingSchedule
-									? "Save Changes"
-									: "Create Schedule"}
+									? te("schedule.saveChanges")
+									: te("schedule.createSchedule")}
 						</Button>
 					</DialogFooter>
 				</DialogContent>

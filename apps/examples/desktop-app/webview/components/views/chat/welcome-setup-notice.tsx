@@ -2,6 +2,9 @@
 
 import { Cable } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useLocale } from "@/contexts/locale-context";
+import { en, zhCN } from "@/lib/i18n-ext/chat-sessions";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
 
 /**
  * Shown on the welcome screen when no model provider has credentials yet.
@@ -15,6 +18,8 @@ export function WelcomeSetupNotice({
 	onOpenSetup: () => void;
 	onOpenModelSettings: () => void;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	return (
 		// <output> carries an implicit "status" role, announcing the notice to
 		// assistive tech when it appears.
@@ -25,10 +30,10 @@ export function WelcomeSetupNotice({
 				</span>
 				<div className="min-w-0">
 					<p className="text-sm font-semibold text-foreground">
-						Connect a model to start building
+						{te("chatSessions.setup.title")}
 					</p>
 					<p className="mt-0.5 text-[13px] text-muted-foreground">
-						Sign in with Cline or add an API key — it takes under a minute.
+						{te("chatSessions.setup.description")}
 					</p>
 				</div>
 			</div>
@@ -39,7 +44,7 @@ export function WelcomeSetupNotice({
 					size="sm"
 					type="button"
 				>
-					Connect a model
+					{te("chatSessions.setup.connectModel")}
 				</Button>
 				<Button
 					className="rounded-full"
@@ -48,7 +53,7 @@ export function WelcomeSetupNotice({
 					type="button"
 					variant="ghost"
 				>
-					Model settings
+					{te("chatSessions.setup.modelSettings")}
 				</Button>
 			</div>
 		</output>

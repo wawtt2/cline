@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useLocale } from "@/contexts/locale-context";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
+import { en, zhCN } from "@/lib/i18n-ext/settings-core";
 import {
 	fetchProviderCatalog,
 	subscribeToProviderCatalogInvalidation,
@@ -11,6 +14,8 @@ export function WebSearchProviderGuidance({
 }: {
 	onOpenModelProviders?: () => void;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const [readyProviders, setReadyProviders] = useState<string[] | null>(null);
 	useEffect(() => {
 		let generation = 0;
@@ -44,26 +49,26 @@ export function WebSearchProviderGuidance({
 	if (readyProviders.length > 0)
 		return (
 			<p className="text-xs text-muted-foreground">
-				Ready to use with {readyProviders.join(", ")} on models that support web
-				search.
+				{te("settingsCore.webSearchReady", {
+					providers: readyProviders.join(", "),
+				})}
 			</p>
 		);
 	return (
 		<p className="text-xs text-amber-700 dark:text-amber-300">
-			None of your connected providers support built-in web search, so this
-			setting has no effect yet.{" "}
+			{te("settingsCore.webSearchNonePrefix")}{" "}
 			{onOpenModelProviders ? (
 				<button
 					type="button"
 					className="underline underline-offset-2 hover:text-foreground"
 					onClick={onOpenModelProviders}
 				>
-					Connect a provider
+					{te("settingsCore.connectProvider")}
 				</button>
 			) : (
-				"Connect a provider in Settings"
+				te("settingsCore.connectProviderInSettings")
 			)}{" "}
-			that supports it.
+			{te("settingsCore.thatSupportsIt")}
 		</p>
 	);
 }

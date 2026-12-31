@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { ImportSessionsDialog } from "@/components/import-sessions-dialog";
+import { useLocale } from "@/contexts/locale-context";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -153,6 +154,7 @@ function sortTimestamp(session?: SessionHistoryItem) {
 }
 
 export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
+	const { t } = useLocale();
 	const [query, setQuery] = useState("");
 	const [sessionFilters, setSessionFilters] = useState<string[]>([]);
 	const [sortDirection, setSortDirection] = useState<"newest" | "oldest">(
@@ -342,41 +344,41 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 		<div className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground">
 			<header className="flex shrink-0 items-end justify-between gap-6 px-18 pb-7 pt-10 max-[1200px]:px-8 max-md:pl-12 max-[720px]:flex-col max-[720px]:items-stretch max-[720px]:pr-4 max-[720px]:pt-5">
 				<div className="min-w-0">
-					<h1 className="text-3xl font-semibold">Sessions</h1>
+					<h1 className="text-3xl font-semibold">{t("common.sessions")}</h1>
 					<p className="mt-3 text-base leading-6 text-muted-foreground">
-						Recent sessions across clients and workspaces.
+						{t("sessions.subtitle")}
 					</p>
 				</div>
 				<div className="flex min-w-0 items-center gap-2">
 					<div className="relative min-w-44 max-w-72 flex-1">
 						<Search className="-translate-y-1/2 pointer-events-none absolute left-2.5 top-1/2 size-4 text-muted-foreground" />
 						<Input
-							aria-label="Search sessions"
+							aria-label={t("sessions.searchSessions")}
 							className="h-8 pl-8"
 							onChange={(event) => setQuery(event.target.value)}
-							placeholder="Search"
+							placeholder={t("sessions.searchPlaceholder")}
 							value={query}
 						/>
 					</div>
 					<Button
-						aria-label="Import sessions from other tools"
+						aria-label={t("sessions.importFromOtherTools")}
 						className="h-8 rounded-md px-2.5"
 						onClick={() => setImportDialogOpen(true)}
 						size="sm"
-						title="Import sessions from Claude Code, Codex, or opencode"
+						title={t("sessions.importTitle")}
 						type="button"
 						variant="outline"
 					>
 						<Import className="size-4" />
-						Import
+						{t("sessions.import")}
 					</Button>
 					<DropdownMenu>
 						<DropdownMenuTrigger asChild>
 							<Button
-								aria-label="Sort sessions"
+								aria-label={t("sessions.sortSessions")}
 								className="h-8 rounded-md px-2.5"
 								size="sm"
-								title="Sort sessions"
+								title={t("sessions.sortSessions")}
 								type="button"
 								variant="outline"
 							>
@@ -385,10 +387,10 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 						</DropdownMenuTrigger>
 						<DropdownMenuContent align="end" sideOffset={6}>
 							<DropdownMenuItem onClick={() => setSortDirection("newest")}>
-								Newest first
+								{t("sessions.newestFirst")}
 							</DropdownMenuItem>
 							<DropdownMenuItem onClick={() => setSortDirection("oldest")}>
-								Oldest first
+								{t("sessions.oldestFirst")}
 							</DropdownMenuItem>
 						</DropdownMenuContent>
 					</DropdownMenu>
@@ -405,10 +407,10 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 					>
 						<DropdownMenuTrigger asChild>
 							<Button
-								aria-label="Filter sessions"
+								aria-label={t("sessions.filterSessions")}
 								className="h-8 rounded-md px-2.5"
 								size="sm"
-								title="Filter sessions"
+								title={t("sessions.filterSessions")}
 								type="button"
 								variant={sessionFilters.length > 0 ? "default" : "outline"}
 							>
@@ -417,18 +419,18 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 						</DropdownMenuTrigger>
 						<DropdownMenuContent align="end" className="max-h-72 w-72">
 							<DropdownMenuGroup>
-								<DropdownMenuLabel>Filter sessions</DropdownMenuLabel>
+								<DropdownMenuLabel>{t("sessions.filterSessions")}</DropdownMenuLabel>
 								{sessionFilters.length > 0 ? (
 									<>
 										<DropdownMenuItem onClick={() => setSessionFilters([])}>
-											Clear filters
+											{t("sessions.clearFilters")}
 										</DropdownMenuItem>
 										<DropdownMenuSeparator />
 									</>
 								) : null}
 								{filterOptions.length === 0 ? (
 									<DropdownMenuItem disabled>
-										No filters available
+										{t("sessions.noFilters")}
 									</DropdownMenuItem>
 								) : (
 									filterOptions.map((detail) => (
@@ -454,13 +456,13 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 			<section className="min-h-0 flex-1 overflow-auto px-18 pb-10 max-[1200px]:px-8 max-[720px]:px-4">
 				<div className="min-w-240 overflow-hidden rounded-lg border bg-card">
 					<div className="grid grid-cols-[minmax(14rem,1.35fr)_minmax(9rem,0.8fr)_minmax(12rem,1fr)_7rem_5rem_6rem_1.75rem] gap-x-4 bg-muted/40 px-4 py-3 text-sm font-medium text-muted-foreground">
-						<span>Title</span>
-						<span>Workspace</span>
-						<span>Model</span>
-						<span>Tokens</span>
-						<span>Cost</span>
-						<span>Time</span>
-						<span className="sr-only">Actions</span>
+						<span>{t("sessions.title")}</span>
+						<span>{t("common.workspace")}</span>
+						<span>{t("common.model")}</span>
+						<span>{t("common.tokens")}</span>
+						<span>{t("common.cost")}</span>
+						<span>{t("sessions.time")}</span>
+						<span className="sr-only">{t("sessions.actions")}</span>
 					</div>
 					<div>
 						{/* Keep the loader up until the backend's first response: the
@@ -525,7 +527,7 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 													value={editingTitle}
 												/>
 												<Button
-													aria-label="Save title"
+													aria-label={t("sessions.saveTitle")}
 													className="h-8 rounded-md px-2.5"
 													disabled={
 														pendingKind === "rename" || !editingTitle.trim()
@@ -540,7 +542,7 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 													)}
 												</Button>
 												<Button
-													aria-label="Cancel rename"
+													aria-label={t("sessions.cancelRename")}
 													className="h-8 rounded-md px-2.5"
 													disabled={pendingKind === "rename"}
 													onClick={cancelRename}
@@ -607,13 +609,13 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 												<span className="truncate">{thread.title}</span>
 												{thread.origin === "cloud" ? (
 													<Cloud
-														aria-label="Cloud session"
+														aria-label={t("common.cloudSession")}
 														className="size-3.5 shrink-0 text-muted-foreground"
 													/>
 												) : null}
 												{thread.pinned ? (
 													<Pin
-														aria-label="Pinned"
+														aria-label={t("common.pinned")}
 														className="size-3.5 shrink-0 fill-current text-muted-foreground"
 													/>
 												) : null}
@@ -721,7 +723,7 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 								</span>
 								<div className="flex items-center gap-1">
 									<Button
-										aria-label="First page"
+										aria-label={t("common.firstPage")}
 										className="h-8 rounded-md px-2.5"
 										disabled={currentPage === 0 || history.isLoadingMore}
 										onClick={() => setPage(0)}
@@ -733,7 +735,7 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 										<ChevronsLeft className="size-4" />
 									</Button>
 									<Button
-										aria-label="Previous page"
+										aria-label={t("common.previousPage")}
 										className="h-8 rounded-md px-2.5"
 										disabled={currentPage === 0 || history.isLoadingMore}
 										onClick={() => setPage(currentPage - 1)}
@@ -772,7 +774,7 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 										),
 									)}
 									<Button
-										aria-label="Next page"
+										aria-label={t("common.nextPage")}
 										className="h-8 rounded-md px-2.5"
 										disabled={!canGoNext || history.isLoadingMore}
 										onClick={() => void goToNextPage()}

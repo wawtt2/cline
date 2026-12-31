@@ -29,7 +29,10 @@ import {
 } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { useLocale } from "@/contexts/locale-context";
 import { desktopClient, openExternalUrl } from "@/lib/desktop-client";
+import { en, zhCN } from "@/lib/i18n-ext/schedules-customize";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
 import {
 	fetchMarketplaceCatalog,
 	type MarketplaceCatalog,
@@ -80,45 +83,43 @@ type MarketplacePageDetails = {
 	icon: typeof Server;
 };
 
-const primitivePageDetails = {
-	mcp: {
-		title: "MCP Servers",
-		description:
-			"Install Model Context Protocol servers into this CLI environment.",
-		emptyInstalled:
-			"No MCP servers installed. Browse the marketplace or add a server manually.",
-		emptyCatalog: "No MCP servers match the current filters.",
-		icon: Server,
-	},
-	skill: {
-		title: "Skills",
-		description: "Install skills globally for Cline.",
-		emptyInstalled: "No skills installed. Browse the marketplace to add one.",
-		emptyCatalog: "No skills match the current filters.",
-		icon: Zap,
-	},
-	plugin: {
-		title: "Plugins",
-		description: "Install plugins into this CLI environment.",
-		emptyInstalled: "No plugins installed. Browse the marketplace to add one.",
-		emptyCatalog: "No plugins match the current filters.",
-		icon: Puzzle,
-	},
-} satisfies Record<MarketplacePrimitiveType, MarketplacePageDetails>;
+type ExtTranslate = (
+	key: string,
+	vars?: Record<string, string | number>,
+) => string;
 
-const directoryPageDetails: MarketplacePageDetails = {
-	title: "Marketplace",
-	description:
-		"A curated set of plugins, MCP servers, and skills from the Cline community.",
-	emptyInstalled: "Nothing installed yet.",
-	emptyCatalog: "No marketplace entries match the current filters.",
-	icon: Store,
+const PRIMITIVE_ICONS: Record<MarketplacePrimitiveType, typeof Server> = {
+	mcp: Server,
+	skill: Zap,
+	plugin: Puzzle,
 };
 
-const TYPE_FILTER_LABELS: Record<MarketplacePrimitiveType, string> = {
-	plugin: "Plugins",
-	mcp: "MCP servers",
-	skill: "Skills",
+function pageDetailsFor(
+	te: ExtTranslate,
+	primitive?: MarketplacePrimitiveType,
+): MarketplacePageDetails {
+	if (!primitive) {
+		return {
+			title: te("marketplace.directoryTitle"),
+			description: te("marketplace.directoryDescription"),
+			emptyInstalled: te("marketplace.directoryEmptyInstalled"),
+			emptyCatalog: te("marketplace.directoryEmptyCatalog"),
+			icon: Store,
+		};
+	}
+	return {
+		title: te(`marketplace.${primitive}Title`),
+		description: te(`marketplace.${primitive}Description`),
+		emptyInstalled: te(`marketplace.${primitive}EmptyInstalled`),
+		emptyCatalog: te(`marketplace.${primitive}EmptyCatalog`),
+		icon: PRIMITIVE_ICONS[primitive],
+	};
+}
+
+const TYPE_FILTER_LABEL_KEYS: Record<MarketplacePrimitiveType, string> = {
+	plugin: "marketplace.type.plugin",
+	mcp: "marketplace.type.mcp",
+	skill: "marketplace.type.skill",
 };
 
 const TYPE_FILTER_ORDER: MarketplacePrimitiveType[] = [
@@ -210,6 +211,8 @@ function entryHasSetupGuidance(entry: MarketplaceEntry): boolean {
 }
 
 function EntrySetupGuidance({ entry }: { entry: MarketplaceEntry }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const requiredEnv =
 		entry.install.env?.filter((env) => env.required !== false) ?? [];
 	const optionalEnv =
@@ -220,10 +223,10 @@ function EntrySetupGuidance({ entry }: { entry: MarketplaceEntry }) {
 			{requiredEnv.length > 0 || optionalEnv.length > 0 ? (
 				<div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
 					<p className="text-sm font-medium text-amber-800 dark:text-amber-200">
-						Environment setup needed
+						{te("marketplace.envSetupNeeded")}
 					</p>
 					<p className="mt-1 text-xs leading-5 text-amber-800/80 dark:text-amber-100/80">
-						Add these values to your Cline/plugin environment after install.
+						{te("marketplace.envSetupBody")}
 					</p>
 					<div className="mt-3 grid gap-2">
 						{[...requiredEnv, ...optionalEnv].map((env) => (
@@ -236,7 +239,9 @@ function EntrySetupGuidance({ entry }: { entry: MarketplaceEntry }) {
 										<span style={CODE_FONT_STYLE}>{env.name}</span>
 									</code>
 									<Badge variant="outline">
-										{env.required === false ? "Optional" : "Required"}
+										{env.required === false
+											? te("marketplace.optional")
+											: te("marketplace.required")}
 									</Badge>
 								</div>
 								{env.description ? (
@@ -260,7 +265,7 @@ function EntrySetupGuidance({ entry }: { entry: MarketplaceEntry }) {
 										rel="noreferrer"
 										target="_blank"
 									>
-										Get value
+										{te("marketplace.getValue")}
 										<ExternalLink className="size-3" />
 									</a>
 								) : null}
@@ -317,6 +322,8 @@ export function MarketplaceEntrySetupDetails({
 }: {
 	entries: MarketplaceEntry[];
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const entriesWithGuidance = entries.filter(entryHasSetupGuidance);
 	if (entriesWithGuidance.length === 0) {
 		return null;
@@ -333,8 +340,10 @@ export function MarketplaceEntrySetupDetails({
 						>
 							<ChevronRight className="h-3 w-3 transition-transform group-data-[state=open]:rotate-90" />
 							{entriesWithGuidance.length > 1
-								? `Marketplace setup instructions (${entry.name})`
-								: "Marketplace setup instructions"}
+								? te("marketplace.setupInstructionsNamed", {
+										name: entry.name,
+									})
+								: te("marketplace.setupInstructions")}
 						</button>
 					</CollapsibleTrigger>
 					<CollapsibleContent className="grid gap-3">
@@ -373,7 +382,9 @@ function MarketplaceEntryCard({
 	sourceLabel?: string;
 	tagLabels: Map<string, string>;
 }) {
-	const EntryIcon = primitivePageDetails[entry.type].icon;
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
+	const EntryIcon = PRIMITIVE_ICONS[entry.type];
 	const busy =
 		actionState?.status === "installing" ||
 		actionState?.status === "uninstalling";
@@ -392,14 +403,14 @@ function MarketplaceEntryCard({
 		onInstall(entry);
 	};
 	const actionLabel = !installedStatusReady
-		? "Checking..."
+		? te("marketplace.checking")
 		: actionState?.status === "installing"
-			? "Installing..."
+			? te("marketplace.installing")
 			: actionState?.status === "uninstalling"
-				? "Uninstalling..."
+				? te("marketplace.uninstalling")
 				: installed
-					? "Uninstall"
-					: "Install";
+					? te("marketplace.uninstall")
+					: te("marketplace.install");
 	const statusMessage = inlineMessage ? (
 		<output
 			className={cn(
@@ -413,7 +424,7 @@ function MarketplaceEntryCard({
 		</output>
 	) : setupNeeded ? (
 		<span className="text-xs text-amber-700 dark:text-amber-300">
-			Requires setup after install
+			{te("marketplace.requiresSetup")}
 		</span>
 	) : null;
 	const actionButton = (
@@ -446,7 +457,7 @@ function MarketplaceEntryCard({
 					{showFeatured && entry.featured ? (
 						<Badge className="border border-violet-500/20 bg-violet-500/10 text-violet-700 dark:text-violet-300">
 							<Star className="fill-current" />
-							Featured
+							{te("marketplace.featured")}
 						</Badge>
 					) : null}
 					{sourceLabel ? (
@@ -496,7 +507,11 @@ function MarketplaceEntryCard({
 		// biome-ignore lint/a11y/useSemanticElements: The card contains a nested action button, so the wrapper cannot be a native button.
 		<div
 			aria-expanded={expanded}
-			aria-label={`${expanded ? "Collapse" : "Expand"} ${entry.name}`}
+			aria-label={
+				expanded
+					? te("marketplace.collapseNamed", { name: entry.name })
+					: te("marketplace.expandNamed", { name: entry.name })
+			}
 			className="relative grid min-w-0 cursor-pointer gap-2 rounded-lg border bg-card p-4 text-left transition-colors hover:bg-surface-hover-lighter focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
 			onClick={(event) => {
 				if (
@@ -660,6 +675,8 @@ export function MarketplaceView({
 	primitive?: MarketplacePrimitiveType;
 	variant?: MarketplaceViewVariant;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const [catalog, setCatalog] = useState<MarketplaceCatalog | null>(null);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const [query, setQuery] = useState("");
@@ -748,9 +765,7 @@ export function MarketplaceView({
 		};
 	}, [catalog, installedItemsSignature]);
 
-	const pageDetails = primitive
-		? primitivePageDetails[primitive]
-		: directoryPageDetails;
+	const pageDetails = pageDetailsFor(te, primitive);
 	const tagLabels = useMemo(
 		() => new Map(catalog?.tags.map((tag) => [tag.id, tag.label]) ?? []),
 		[catalog?.tags],
@@ -969,7 +984,7 @@ export function MarketplaceView({
 					type="button"
 					variant={typeFilter === null ? "default" : "outline"}
 				>
-					All
+					{te("marketplace.all")}
 					<span className="rounded bg-background/30 px-1.5 py-0.5 text-xs">
 						{queryFilteredEntries.length}
 					</span>
@@ -985,7 +1000,7 @@ export function MarketplaceView({
 						type="button"
 						variant={typeFilter === type ? "default" : "outline"}
 					>
-						{TYPE_FILTER_LABELS[type]}
+						{te(TYPE_FILTER_LABEL_KEYS[type])}
 						<span className="rounded bg-background/30 px-1.5 py-0.5 text-xs">
 							{typeCounts.get(type) ?? 0}
 						</span>
@@ -1019,7 +1034,7 @@ export function MarketplaceView({
 						variant="ghost"
 					>
 						<X className="size-3.5" />
-						Clear
+						{te("marketplace.clear")}
 					</Button>
 				) : null}
 			</div>
@@ -1135,7 +1150,7 @@ export function MarketplaceView({
 								variant="outline"
 							>
 								<Blocks className="size-4" />
-								Installed
+								{te("marketplace.installed")}
 							</Button>
 						) : undefined
 					}
@@ -1145,14 +1160,14 @@ export function MarketplaceView({
 			{!catalog && !errorMessage ? (
 				<div className="flex min-h-80 items-center justify-center rounded-lg border bg-card text-sm text-muted-foreground">
 					<Spinner className="mr-2" />
-					Loading marketplace...
+					{te("marketplace.loadingMarketplace")}
 				</div>
 			) : null}
 
 			{catalog && !installedStatusReady ? (
 				<div className="flex min-h-80 items-center justify-center rounded-lg border bg-card text-sm text-muted-foreground">
 					<Spinner className="mr-2" />
-					Checking installed status...
+					{te("marketplace.checkingInstalledStatus")}
 				</div>
 			) : null}
 
@@ -1169,10 +1184,14 @@ export function MarketplaceView({
 							<div className="relative block flex-1">
 								<Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
 								<Input
-									aria-label={`Search ${pageDetails.title}`}
+									aria-label={te("marketplace.searchTitle", {
+									title: pageDetails.title,
+								})}
 									className="h-10 pl-8"
 									onChange={(event) => setQuery(event.target.value)}
-									placeholder={`Search ${pageDetails.title.toLowerCase()}`}
+									placeholder={te("marketplace.searchPlaceholder", {
+									title: pageDetails.title.toLowerCase(),
+								})}
 									value={query}
 								/>
 							</div>
@@ -1193,9 +1212,9 @@ export function MarketplaceView({
 							onUninstall={uninstallEntry}
 							showFeaturedBadges={false}
 							showEntryTags={false}
-							sourceLabel="Marketplace"
+							sourceLabel={te("marketplace.directoryTitle")}
 							tagLabels={tagLabels}
-							title="Installed"
+							title={te("marketplace.installed")}
 						/>
 					) : null}
 
@@ -1237,7 +1256,11 @@ export function MarketplaceView({
 							onToggleExpanded={toggleExpanded}
 							onUninstall={uninstallEntry}
 							tagLabels={tagLabels}
-							title={variant === "directory" ? undefined : "Browse"}
+							title={
+								variant === "directory"
+									? undefined
+									: te("marketplace.browse")
+							}
 						/>
 					) : null}
 				</div>

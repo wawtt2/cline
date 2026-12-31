@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { useLocale } from "@/contexts/locale-context";
 import { Button } from "@/components/ui/button";
 import { MemoizedMarkdown } from "@/components/ui/markdown";
 import { WhatsNewDialog } from "@/components/whats-new-dialog";
@@ -32,6 +33,8 @@ import {
 	isTauriAvailable,
 	openExternalUrl,
 } from "@/lib/desktop-client";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
+import { en, zhCN } from "@/lib/i18n-ext/settings-core";
 import { latestWhatsNew } from "@/lib/whats-new";
 import { PageFrame, PageHeader } from "../page-layout";
 
@@ -63,6 +66,8 @@ function useAppVersion(): string | null {
 
 // The notices ship as a Tauri resource; web mode has no file to open.
 function ThirdPartyNoticesRow() {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const [available, setAvailable] = useState(false);
 	useEffect(() => setAvailable(isTauriAvailable()), []);
 	if (!available) return null;
@@ -70,10 +75,10 @@ function ThirdPartyNoticesRow() {
 		<div className="flex items-center justify-between gap-5 border-b py-4 max-[720px]:flex-col max-[720px]:items-stretch">
 			<div className="flex flex-col gap-1">
 				<p className="text-base font-semibold text-foreground">
-					Third-party notices
+					{te("settingsCore.thirdPartyNotices")}
 				</p>
 				<p className="text-sm text-muted-foreground">
-					Licenses for the open source software included in Cline.
+					{te("settingsCore.thirdPartyNoticesDescription")}
 				</p>
 			</div>
 			<Button
@@ -90,13 +95,15 @@ function ThirdPartyNoticesRow() {
 				variant="outline"
 			>
 				<FileText className="size-3" />
-				View notices
+				{te("settingsCore.viewNotices")}
 			</Button>
 		</div>
 	);
 }
 
 function UpdateAction() {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const status = useAppUpdateStatus();
 	const [checking, setChecking] = useState(false);
 	const [checkResult, setCheckResult] = useState<
@@ -108,15 +115,17 @@ function UpdateAction() {
 		checking || status.state === "checking" || status.state === "downloading";
 	const description =
 		status.state === "ready"
-			? `Version ${status.version} is downloaded and will be used the next time Cline starts.`
+			? te("settingsCore.updateDownloaded", { version: status.version ?? "" })
 			: status.state === "downloading"
-				? `Downloading version ${status.version ?? ""}…`
+				? te("settingsCore.downloadingUpdate", {
+						version: status.version ?? "",
+					})
 				: status.state === "error" && status.error
-					? `The last check failed: ${status.error}`
+					? te("settingsCore.updateCheckFailed", { error: status.error })
 					: checkResult === "up-to-date"
-						? "You're up to date."
+						? te("settingsCore.upToDate")
 						: checkResult === "unavailable"
-							? "Update checks are only available in the desktop app."
+							? te("settingsCore.updatesDesktopOnly")
 							: null;
 
 	return (
@@ -135,7 +144,7 @@ function UpdateAction() {
 					type="button"
 				>
 					{restarting ? <Loader2 className="size-3 animate-spin" /> : null}
-					Restart to update
+					{te("settingsCore.restartToUpdate")}
 				</Button>
 			) : (
 				<Button
@@ -157,7 +166,7 @@ function UpdateAction() {
 					) : (
 						<Rss className="size-3" />
 					)}
-					Check for updates
+					{te("settingsCore.checkForUpdates")}
 				</Button>
 			)}
 			{description ? (
@@ -178,13 +187,15 @@ function ReleaseNotes({
 	releases: ChangelogRelease[] | null;
 	error: string | null;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	if (error) {
 		return <p className="py-4 text-sm text-muted-foreground">{error}</p>;
 	}
 	if (!releases) {
 		return (
 			<p className="py-4 text-sm text-muted-foreground">
-				Loading release notes…
+				{te("settingsCore.loadingReleaseNotes")}
 			</p>
 		);
 	}
@@ -199,13 +210,13 @@ function ReleaseNotes({
 						<button
 							className="font-mono text-sm text-foreground hover:underline"
 							onClick={() => void openExternalUrl(releaseUrl(release.version))}
-							title="Open this release on GitHub"
+							title={te("settingsCore.openReleaseOnGitHub")}
 							type="button"
 						>
 							v{release.version}
 						</button>
 						{release.version === appVersion ? (
-							<Badge variant="secondary">Installed</Badge>
+							<Badge variant="secondary">{te("settingsCore.installed")}</Badge>
 						) : null}
 					</div>
 					<MemoizedMarkdown

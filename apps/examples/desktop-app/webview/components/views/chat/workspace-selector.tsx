@@ -11,12 +11,15 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useLocale } from "@/contexts/locale-context";
 import { Input } from "@/components/ui/input";
 import {
 	Tooltip,
 	TooltipContent,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { en, zhCN } from "@/lib/i18n-ext/chat-sessions";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
 import { scrollCurrentOptionIntoView } from "@/lib/scroll-current-option";
 import { cn } from "@/lib/utils";
 import {
@@ -61,6 +64,8 @@ export function WorkspaceSelector({
 	onCreateGitBranch?: (branchName: string) => Promise<boolean>;
 	disabled?: boolean;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const [open, setOpen] = useState(false);
 	const [search, setSearch] = useState("");
 	const [branches, setBranches] = useState<string[]>([]);
@@ -98,6 +103,12 @@ export function WorkspaceSelector({
 		() => normalizeWorkspacePath(workspaceRoot),
 		[workspaceRoot],
 	);
+	const workspaceDisplayName =
+		workspaceName === "Chat"
+			? te("chatSessions.ws.chat")
+			: workspaceName === "workspace"
+				? te("chatSessions.ws.workspaceFallback")
+				: workspaceName;
 	// Git chrome (branch label, branch list, create-branch) is a developer
 	// affordance; a plain folder shows only folder language. Pending branch
 	// discovery (null) is presented like a plain folder until it resolves.
@@ -162,7 +173,7 @@ export function WorkspaceSelector({
 			return;
 		}
 		setWorkspaceError(
-			`Couldn't open "${next}". Check that the folder exists and try again.`,
+			te("chatSessions.ws.couldntOpen", { path: next }),
 		);
 	};
 
@@ -184,7 +195,7 @@ export function WorkspaceSelector({
 				setWorkspaceError(
 					pickError instanceof Error && pickError.message.trim()
 						? pickError.message
-						: "The folder picker could not be opened. Type a folder path instead.",
+						: te("chatSessions.ws.pickerFailed"),
 				);
 			} finally {
 				setPickingWorkspace(false);
@@ -257,8 +268,8 @@ export function WorkspaceSelector({
 							variant="ghost"
 							aria-label={
 								hasGit
-									? `Workspace ${workspaceName}, branch ${currentBranch}`
-									: `Folder ${workspaceName}`
+									? te("chatSessions.ws.workspaceBranch", { name: workspaceDisplayName, branch: currentBranch ?? "" })
+									: te("chatSessions.ws.folder", { name: workspaceDisplayName })
 							}
 							className="flex max-w-full min-w-0 items-center gap-1 h-auto px-1 py-0.5 hover:text-foreground transition-colors max-[560px]:size-7 max-[560px]:justify-center max-[560px]:p-0 text-sm"
 							disabled={disabled || switching}
@@ -280,7 +291,7 @@ export function WorkspaceSelector({
 								<Folder className="size-3" />
 							)}
 							<span className="max-w-20 shrink-0 truncate max-[560px]:sr-only">
-								{workspaceName}
+								{workspaceDisplayName}
 							</span>
 							{hasGit ? (
 								<>
@@ -296,7 +307,7 @@ export function WorkspaceSelector({
 					</span>
 				</TooltipTrigger>
 				<TooltipContent align="end" side="top" sideOffset={6}>
-					{workspaceRoot || workspaceName}
+					{workspaceRoot || workspaceDisplayName}
 					{hasGit ? ` / ${currentBranch}` : ""}
 				</TooltipContent>
 			</Tooltip>
@@ -305,7 +316,7 @@ export function WorkspaceSelector({
 				<>
 					<Button
 						variant="ghost"
-						aria-label="Close menu"
+						aria-label={te("chatSessions.ws.closeMenu")}
 						className="fixed inset-0 z-40 cursor-default h-auto rounded-none opacity-0"
 						data-cursor="default"
 						onClick={() => {
@@ -326,7 +337,9 @@ export function WorkspaceSelector({
 								value={search}
 								onChange={(e) => setSearch(e.target.value)}
 								placeholder={
-									hasGit ? "Search workspaces & branches" : "Search workspaces"
+									hasGit
+									? te("chatSessions.ws.searchGit")
+									: te("chatSessions.ws.searchWorkspaces")
 								}
 								className="h-8 flex-1 border-0 bg-transparent px-0 py-0 text-xs shadow-none focus-visible:ring-0 dark:bg-transparent"
 							/>
@@ -334,14 +347,14 @@ export function WorkspaceSelector({
 
 						{loadingBranches ? (
 							<div className="px-3 py-4 text-xs text-muted-foreground">
-								Loading...
+								{te("chatSessions.ws.loading")}
 							</div>
 						) : (
 							<>
 								{/* Workspaces section */}
 								<div className="p-1.5 border-b border-border">
 									<div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-										Workspaces
+										{te("chatSessions.ws.workspaces")}
 									</div>
 									{looksLikeFolderPath(search) && (
 										<Button
@@ -354,7 +367,9 @@ export function WorkspaceSelector({
 										>
 											<FolderCode className="size-3 shrink-0 text-muted-foreground" />
 											<span className="truncate text-xs text-foreground">
-												Open folder “{search.trim()}”
+												{te("chatSessions.ws.openFolderPath", {
+												path: search.trim(),
+											})}
 											</span>
 										</Button>
 									)}
@@ -365,8 +380,8 @@ export function WorkspaceSelector({
 										{filteredWorkspaces.length === 0 ? (
 											<div className="px-2 py-2 text-xs text-muted-foreground">
 												{looksLikeFolderPath(search)
-													? "Press the option above to open this folder"
-													: "No workspaces found — type a full folder path to add one"}
+													? te("chatSessions.ws.pressAbove")
+													: te("chatSessions.ws.noWorkspaces")}
 											</div>
 										) : (
 											filteredWorkspaces.map((wp) => {
@@ -413,8 +428,8 @@ export function WorkspaceSelector({
 										className="justify-start w-full mt-0.5 text-xs text-muted-foreground"
 									>
 										{pickingWorkspace
-											? "Opening folder picker..."
-											: "Open folder..."}
+											? te("chatSessions.ws.openingPicker")
+											: te("chatSessions.ws.openFolder")}
 									</Button>
 									{showWorkspacePathInput ? (
 										<div className="mt-1 flex items-center gap-1">
@@ -445,7 +460,7 @@ export function WorkspaceSelector({
 												disabled={switchingWorkspace}
 												className="h-7 px-2 text-xs"
 											>
-												Go
+												{te("chatSessions.ws.go")}
 											</Button>
 										</div>
 									) : null}
@@ -460,7 +475,7 @@ export function WorkspaceSelector({
 								{hasGit ? (
 									<div className="p-1.5">
 										<div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-											Branches
+											{te("chatSessions.ws.branches")}
 										</div>
 										<div
 											ref={branchListRef}
@@ -468,7 +483,7 @@ export function WorkspaceSelector({
 										>
 											{filteredBranches.length === 0 ? (
 												<div className="px-2 py-2 text-xs text-muted-foreground">
-													No branches found
+													{te("chatSessions.ws.noBranches")}
 												</div>
 											) : (
 												filteredBranches.map((branch) => (
@@ -522,7 +537,7 @@ export function WorkspaceSelector({
 															setNewBranchName("");
 														}
 													}}
-													placeholder="Branch name"
+													placeholder={te("chatSessions.ws.branchNamePlaceholder")}
 													className="h-8 text-xs"
 												/>
 												<div className="flex items-center gap-2">
@@ -532,7 +547,7 @@ export function WorkspaceSelector({
 														size="sm"
 														className="flex-1 text-xs"
 													>
-														Create
+														{te("chatSessions.ws.create")}
 													</Button>
 													<Button
 														variant="outline"
@@ -543,7 +558,7 @@ export function WorkspaceSelector({
 														}}
 														className="flex-1 text-xs text-muted-foreground"
 													>
-														Cancel
+														{te("chatSessions.ws.cancel")}
 													</Button>
 												</div>
 											</div>
@@ -555,7 +570,7 @@ export function WorkspaceSelector({
 												className="justify-start w-full text-xs text-muted-foreground"
 											>
 												<Plus className="size-3" />
-												Create and checkout new branch...
+												{te("chatSessions.ws.createCheckout")}
 											</Button>
 										)}
 									</div>

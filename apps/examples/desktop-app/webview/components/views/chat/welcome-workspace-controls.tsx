@@ -25,6 +25,7 @@ import {
 	useState,
 } from "react";
 import { Button } from "@/components/ui/button";
+import { useLocale } from "@/contexts/locale-context";
 import { Input } from "@/components/ui/input";
 import {
 	Tooltip,
@@ -40,6 +41,8 @@ import {
 	normalizeCloudRepositoryUrl,
 	preferredCloudBranch,
 } from "@/lib/cloud-repositories";
+import { en, zhCN } from "@/lib/i18n-ext/chat-sessions";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
 import { scrollCurrentOptionIntoView } from "@/lib/scroll-current-option";
 import { cn } from "@/lib/utils";
 import type { WorkIn } from "@/lib/work-in-selection";
@@ -92,6 +95,8 @@ function CloudRepositoryPicker({
 	onListRepositories: () => Promise<CloudRepositoryListResult>;
 	onOpenExternalUrl: (url: string) => Promise<void>;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const [query, setQuery] = useState("");
 	const [reloadKey, setReloadKey] = useState(0);
 	const [result, setResult] = useState<CloudRepositoryListResult>();
@@ -132,7 +137,7 @@ function CloudRepositoryPicker({
 				aria-haspopup="dialog"
 				className={cn(TRIGGER_CLASS, "min-w-0 max-w-full")}
 				onClick={onToggle}
-				title={repoUrl || "Select a connected GitHub repository"}
+				title={repoUrl || te("chatSessions.wc.selectConnectedRepoTitle")}
 				type="button"
 			>
 				<Github
@@ -141,8 +146,8 @@ function CloudRepositoryPicker({
 				/>
 				<span className="max-w-56 truncate">
 					{repoUrl
-						? cloudRepositoryLabel(repoUrl, "Cloud repo")
-						: "Select repository…"}
+						? cloudRepositoryLabel(repoUrl, te("chatSessions.wc.cloudRepo"))
+						: te("chatSessions.wc.selectRepository")}
 				</span>
 			</button>
 
@@ -150,45 +155,50 @@ function CloudRepositoryPicker({
 				<div
 					className={PANEL_CLASS}
 					role="dialog"
-					aria-label="Cloud repository"
+					aria-label={te("chatSessions.wc.cloudRepositoryAria")}
 				>
 					{result?.connected !== false ? (
 						<SearchInput
 							onChange={setQuery}
-							placeholder="Search repositories…"
+							placeholder={te("chatSessions.wc.searchRepositories")}
 							value={query}
 						/>
 					) : null}
 					<div className="max-h-72 overflow-y-auto p-1.5">
 						{status === "loading" ? (
-							<PickerStatus icon="loading" message="Loading repositories…" />
+							<PickerStatus
+								icon="loading"
+								message={te("chatSessions.wc.loadingRepositories")}
+							/>
 						) : status === "error" ? (
-							<PickerStatus message="Could not load repositories.">
+							<PickerStatus message={te("chatSessions.wc.loadReposFailed")}>
 								<Button
 									onClick={() => setReloadKey((current) => current + 1)}
 									size="sm"
 									variant="ghost"
 								>
 									<RefreshCcw aria-hidden="true" className="size-3" />
-									Retry
+									{te("chatSessions.wc.retry")}
 								</Button>
 							</PickerStatus>
 						) : result?.connected === false ? (
-							<PickerStatus message="Connect GitHub to select a repository.">
+							<PickerStatus
+								message={te("chatSessions.wc.connectGithubToSelect")}
+							>
 								<Button
 									onClick={() => void onOpenExternalUrl(result.connectUrl)}
 									size="sm"
 									variant="ghost"
 								>
-									Connect GitHub
+									{te("chatSessions.wc.connectGithub")}
 								</Button>
 							</PickerStatus>
 						) : filteredRepositories.length === 0 ? (
 							<PickerStatus
 								message={
 									repositories.length === 0
-										? "No connected repositories."
-										: "No repositories found."
+										? te("chatSessions.wc.noConnectedRepos")
+										: te("chatSessions.wc.noReposFound")
 								}
 							/>
 						) : (
@@ -241,6 +251,8 @@ function CloudBranchPicker({
 		options?: CloudBranchListOptions,
 	) => Promise<CloudBranchListResult>;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const [query, setQuery] = useState("");
 	const [debouncedQuery, setDebouncedQuery] = useState("");
 	const [reloadKey, setReloadKey] = useState(0);
@@ -407,8 +419,8 @@ function CloudBranchPicker({
 				onClick={onToggle}
 				title={
 					status === "unavailable"
-						? `Using the repository default branch${branch ? `: ${branch}` : ""}`
-						: branch || "Select a branch"
+						? te("chatSessions.wc.usingDefaultBranch") + (branch ? te("chatSessions.wc.branchSuffix", { branch }) : "")
+						: branch || te("chatSessions.wc.selectBranchTitle")
 				}
 				type="button"
 			>
@@ -419,17 +431,17 @@ function CloudBranchPicker({
 				<span className="max-w-48 truncate">
 					{status === "unavailable"
 						? branch
-							? `${branch} (default)`
-							: "Default branch"
-						: branch || "Select branch…"}
+							? branch + te("chatSessions.wc.defaultBranchSuffix")
+							: te("chatSessions.wc.defaultBranch")
+						: branch || te("chatSessions.wc.selectBranchEllipsis")}
 				</span>
 			</button>
 
 			{open && repositoryId && status !== "unavailable" ? (
-				<div className={PANEL_CLASS} role="dialog" aria-label="Cloud branch">
+				<div className={PANEL_CLASS} role="dialog" aria-label={te("chatSessions.wc.cloudBranchAria")}>
 					<SearchInput
 						onChange={setQuery}
-						placeholder="Search branches…"
+						placeholder={te("chatSessions.wc.searchBranches")}
 						value={query}
 					/>
 					<div
@@ -439,21 +451,25 @@ function CloudBranchPicker({
 						{status === "loading" || searchPending ? (
 							<PickerStatus
 								icon="loading"
-								message={query.trim() ? "Searching…" : "Loading branches…"}
+								message={
+									query.trim()
+										? te("chatSessions.wc.searching")
+										: te("chatSessions.wc.loadingBranches")
+								}
 							/>
 						) : status === "error" ? (
-							<PickerStatus message="Could not load branches.">
+							<PickerStatus message={te("chatSessions.wc.loadBranchesFailed")}>
 								<Button
 									onClick={() => setReloadKey((current) => current + 1)}
 									size="sm"
 									variant="ghost"
 								>
 									<RefreshCcw aria-hidden="true" className="size-3" />
-									Retry
+									{te("chatSessions.wc.retry")}
 								</Button>
 							</PickerStatus>
 						) : branches.length === 0 ? (
-							<PickerStatus message="No branches found." />
+							<PickerStatus message={te("chatSessions.wc.noBranchesFound")} />
 						) : (
 							branches.map((item) => (
 								<Button
@@ -479,7 +495,7 @@ function CloudBranchPicker({
 								className="px-3 py-2 text-center text-xs text-muted-foreground"
 								ref={loadMoreRef}
 							>
-								{loadingMore ? "Loading more branches…" : null}
+								{loadingMore ? te("chatSessions.wc.loadingMoreBranches") : null}
 							</div>
 						) : null}
 						{loadMoreError ? (
@@ -489,7 +505,7 @@ function CloudBranchPicker({
 								onClick={() => void loadMore()}
 								variant="ghost"
 							>
-								Could not load more branches — Retry
+								{te("chatSessions.wc.loadMoreFailed")}
 							</Button>
 						) : null}
 					</div>
@@ -577,6 +593,8 @@ function WorkspacePicker({
 	onPickWorkspaceDirectory: (initialPath?: string) => Promise<string | null>;
 	onSelectChat: () => Promise<boolean>;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const [search, setSearch] = useState("");
 	const [switching, setSwitching] = useState(false);
 	const [picking, setPicking] = useState(false);
@@ -645,9 +663,7 @@ function WorkspacePicker({
 			onClose();
 			return;
 		}
-		setError(
-			`Couldn't open "${next}". Check that the folder exists and try again.`,
-		);
+		setError(te("chatSessions.wc.couldntOpen", { path: next }));
 	};
 
 	const handleAddWorkspace = async () => {
@@ -663,7 +679,7 @@ function WorkspacePicker({
 			setError(
 				pickError instanceof Error && pickError.message.trim()
 					? pickError.message
-					: "The folder picker could not be opened. Type a folder path above instead.",
+					: te("chatSessions.wc.pickerFailedAbove"),
 			);
 		} finally {
 			setPicking(false);
@@ -680,9 +696,15 @@ function WorkspacePicker({
 		}
 	};
 
-	const workspaceLabel = isChatWorkspace
+	const rawWorkspaceName = isChatWorkspace
 		? "Chat"
 		: workspaceName(workspaceRoot);
+	const workspaceLabel =
+		rawWorkspaceName === "Chat"
+			? te("chatSessions.wc.chat")
+			: rawWorkspaceName === "workspace"
+				? te("chatSessions.wc.workspaceFallback")
+				: rawWorkspaceName;
 
 	return (
 		<div className="relative shrink-0">
@@ -705,7 +727,7 @@ function WorkspacePicker({
 							setSearch(value);
 							setError(null);
 						}}
-						placeholder="Search workspaces, or type a folder path"
+						placeholder={te("chatSessions.wc.searchWorkspacesOrPath")}
 						value={search}
 					/>
 					<div className="p-1.5">
@@ -718,7 +740,7 @@ function WorkspacePicker({
 							>
 								<Folder className="size-3 shrink-0 text-muted-foreground" />
 								<span className="truncate text-xs text-foreground">
-									Open folder “{search.trim()}”
+									{te("chatSessions.wc.openFolderPath", { path: search.trim() })}
 								</span>
 							</Button>
 						)}
@@ -729,8 +751,8 @@ function WorkspacePicker({
 							{filteredWorkspaces.length === 0 ? (
 								<div className="px-2 py-2 text-xs text-muted-foreground">
 									{looksLikeFolderPath(search)
-										? "Press the option above to open this folder"
-										: "No workspaces found — type a full folder path to add one"}
+										? te("chatSessions.wc.pressAbove")
+										: te("chatSessions.wc.noWorkspacesFound")}
 								</div>
 							) : (
 								filteredWorkspaces.map((path) => {
@@ -772,7 +794,7 @@ function WorkspacePicker({
 							variant="ghost"
 						>
 							<Plus className="size-3" />
-							{picking ? "Opening folder picker..." : "Open folder..."}
+							{picking ? te("chatSessions.wc.openingPicker") : te("chatSessions.wc.openFolder")}
 						</Button>
 						<Button
 							className="w-full justify-start text-xs text-muted-foreground"
@@ -782,7 +804,7 @@ function WorkspacePicker({
 							variant="ghost"
 						>
 							<FilePlus2 className="size-3" />
-							{selectingChat ? "Switching to chat..." : "Just chat"}
+							{selectingChat ? te("chatSessions.wc.switchingChat") : te("chatSessions.wc.justChat")}
 						</Button>
 						{error && (
 							<div className="mt-1 rounded-md bg-destructive/10 px-2 py-1.5 text-xs text-destructive">
@@ -812,6 +834,8 @@ function BranchPicker({
 	onListGitBranches: () => Promise<{ current: string; branches: string[] }>;
 	onSwitchGitBranch: (branch: string) => Promise<boolean>;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const [search, setSearch] = useState("");
 	const [branches, setBranches] = useState<string[]>([]);
 	const [loading, setLoading] = useState(false);
@@ -877,13 +901,13 @@ function BranchPicker({
 				<div className={PANEL_CLASS}>
 					<SearchInput
 						onChange={setSearch}
-						placeholder="Search branches"
+						placeholder={te("chatSessions.wc.searchBranchesPlain")}
 						value={search}
 					/>
 					<div className="p-1.5">
 						{loading ? (
 							<div className="px-2 py-4 text-xs text-muted-foreground">
-								Loading...
+								{te("chatSessions.wc.loadingPlain")}
 							</div>
 						) : (
 							<div
@@ -892,7 +916,7 @@ function BranchPicker({
 							>
 								{filteredBranches.length === 0 ? (
 									<div className="px-2 py-2 text-xs text-muted-foreground">
-										No branches found
+										{te("chatSessions.wc.noBranchesPlain")}
 									</div>
 								) : (
 									filteredBranches.map((branch) => (
@@ -935,6 +959,8 @@ function WorktreeToggle({
 	value: WorkIn;
 	onChange: (next: WorkIn) => void;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const switchId = useId();
 	return (
 		<span className="inline-flex shrink-0 items-center gap-1.5 pl-1">
@@ -949,12 +975,12 @@ function WorktreeToggle({
 						onChange(checked ? "worktree" : "local")
 					}
 				/>
-				Worktree
+				{te("chatSessions.wc.worktree")}
 			</label>
 			<Tooltip>
 				<TooltipTrigger asChild>
 					<button
-						aria-label="About worktrees"
+						aria-label={te("chatSessions.wc.aboutWorktrees")}
 						className="inline-flex rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 						type="button"
 					>
@@ -962,8 +988,7 @@ function WorktreeToggle({
 					</button>
 				</TooltipTrigger>
 				<TooltipContent className="max-w-64" side="top" sideOffset={6}>
-					Runs the task on a separate copy of this folder on its own branch, so
-					your files stay untouched until you merge.
+					{te("chatSessions.wc.worktreeTooltip")}
 				</TooltipContent>
 			</Tooltip>
 		</span>
@@ -1026,6 +1051,8 @@ export function WelcomeWorkspaceControls({
 	workIn?: WorkIn;
 	onWorkInChange?: (next: WorkIn) => void;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const [openMenu, setOpenMenu] = useState<
 		"workspace" | "branch" | "cloud-repository" | "cloud-branch" | null
 	>(null);
@@ -1144,7 +1171,9 @@ export function WelcomeWorkspaceControls({
 						variant="outline"
 					>
 						<LogIn className="size-3.5" />
-						{signingIn ? "Waiting for browser..." : "Sign in to use Cloud"}
+						{signingIn
+							? te("chatSessions.wc.waitingBrowser")
+							: te("chatSessions.wc.signInCloud")}
 					</Button>
 				)
 			) : (

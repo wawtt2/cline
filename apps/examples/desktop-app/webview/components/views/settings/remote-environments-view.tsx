@@ -48,8 +48,28 @@ import {
 } from "@/lib/remote-environments";
 import { cn } from "@/lib/utils";
 import { PageEmptyState, PageFrame, PageHeader } from "../page-layout";
+import { useLocale } from "@/contexts/locale-context";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
+import { en as settingsProvidersEn, zhCN as settingsProvidersZhCN } from "@/lib/i18n-ext/settings-providers";
 
 type RemoteAction = "save" | "test" | "delete";
+
+type ExtT = (key: string, vars?: Record<string, string | number>) => string;
+
+const STATUS_LABEL_KEYS: Record<string, string> = {
+	untested: "settingsProviders.remote.statusUntested",
+	active: "settingsProviders.remote.statusActive",
+	inactive: "settingsProviders.remote.statusInactive",
+	connected: "settingsProviders.remote.statusConnected",
+	connecting: "settingsProviders.remote.statusConnecting",
+	disconnecting: "settingsProviders.remote.statusDisconnecting",
+	testing: "settingsProviders.remote.statusTesting",
+	installing: "settingsProviders.remote.statusInstalling",
+	passed: "settingsProviders.remote.statusPassed",
+	failed: "settingsProviders.remote.statusFailed",
+	ready: "settingsProviders.remote.statusReady",
+	error: "settingsProviders.remote.statusError",
+};
 
 type BusyAction = {
 	action: RemoteAction;
@@ -60,15 +80,16 @@ function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
-function profileIdOrThrow(profile: RemoteEnvironmentProfile): string {
+function profileIdOrThrow(profile: RemoteEnvironmentProfile, t: ExtT): string {
 	if (!profile.id) {
-		throw new Error("The desktop backend did not return an SSH profile ID.");
+		throw new Error(t("settingsProviders.remote.backendNoId"));
 	}
 	return profile.id;
 }
 
-function statusLabel(value: string): string {
-	if (value === "untested") return "Not tested";
+function statusLabel(value: string, t: ExtT): string {
+	const key = STATUS_LABEL_KEYS[value];
+	if (key) return t(key);
 	return value
 		.split("-")
 		.map((part) => `${part.slice(0, 1).toUpperCase()}${part.slice(1)}`)
@@ -76,6 +97,8 @@ function statusLabel(value: string): string {
 }
 
 function StatusBadge({ label, value }: { label: string; value: string }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(settingsProvidersEn, settingsProvidersZhCN)(locale);
 	const isPositive =
 		value === "connected" || value === "passed" || value === "ready";
 	const isPending =
@@ -101,7 +124,7 @@ function StatusBadge({ label, value }: { label: string; value: string }) {
 				{isPending ? <Loader2 className="animate-spin" /> : null}
 				{isPositive ? <CheckCircle2 /> : null}
 				{isError ? <CircleAlert /> : null}
-				{statusLabel(value)}
+				{statusLabel(value, te)}
 			</Badge>
 		</div>
 	);
@@ -126,6 +149,8 @@ function runtimeStateFor(
 }
 
 export function RemoteEnvironmentsContent() {
+	const { locale } = useLocale();
+	const te = createExtTranslate(settingsProvidersEn, settingsProvidersZhCN)(locale);
 	const [profiles, setProfiles] = useState<RemoteEnvironmentProfile[]>([]);
 	const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
 	const [selectedProfileId, setSelectedProfileId] = useState<string | null>(
@@ -286,7 +311,7 @@ export function RemoteEnvironmentsContent() {
 				"upsert_remote_environment",
 				{ profile: normalized },
 			);
-			profileIdOrThrow(result.profile);
+			profileIdOrThrow(result.profile, te);
 			upsertLocalProfile(result.profile);
 			return result.profile;
 		},
@@ -317,7 +342,7 @@ export function RemoteEnvironmentsContent() {
 			return;
 		}
 
-		const profileId = profileIdOrThrow(profile);
+		const profileId = profileIdOrThrow(profile, te);
 		setRuntimeState(profileId, { test: "testing", message: undefined });
 		setBusyAction({ action: "test", profileId });
 		try {
@@ -342,7 +367,7 @@ export function RemoteEnvironmentsContent() {
 	};
 
 	const deleteProfile = async (profile: RemoteEnvironmentProfile) => {
-		const profileId = profileIdOrThrow(profile);
+		const profileId = profileIdOrThrow(profile, te);
 		setBusyAction({ action: "delete", profileId });
 		setError(null);
 		try {
@@ -376,7 +401,7 @@ export function RemoteEnvironmentsContent() {
 			<PageHeader
 				actions={
 					<Button
-						aria-label="Refresh remote environments"
+						aria-label={te("settingsProviders.remote.refreshAria")}
 						disabled={isLoading || isBusy}
 						onClick={() => void loadProfiles()}
 						variant="ghost"
@@ -385,14 +410,14 @@ export function RemoteEnvironmentsContent() {
 						<RefreshCw className={cn(isLoading && "animate-spin")} />
 					</Button>
 				}
-				title="Remote Environments"
-				description="Manage your remote SSH hosts and their configurations."
+				title={te("settingsProviders.remote.title")}
+				description={te("settingsProviders.remote.description")}
 			/>
 
 			{error ? (
 				<Alert className="mb-5" variant="destructive">
 					<CircleAlert />
-					<AlertTitle>Remote environment error</AlertTitle>
+					<AlertTitle>{te("settingsProviders.remote.errorTitle")}</AlertTitle>
 					<AlertDescription>{error}</AlertDescription>
 				</Alert>
 			) : null}
@@ -401,7 +426,7 @@ export function RemoteEnvironmentsContent() {
 				<Card className="h-112 gap-4 overflow-hidden py-5">
 					<CardHeader className="flex shrink-0 flex-row items-center justify-between gap-3 px-5">
 						<CardTitle className="flex items-center gap-2">
-							SSH Hosts
+							{te("settingsProviders.remote.sshHosts")}
 							<Badge variant="secondary">{profiles.length}</Badge>
 						</CardTitle>
 						<Button
@@ -411,19 +436,18 @@ export function RemoteEnvironmentsContent() {
 							size="xs"
 						>
 							<Plus />
-							New Host
+							{te("settingsProviders.remote.newHost")}
 						</Button>
 					</CardHeader>
 					<CardContent className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3">
 						{isLoading ? (
 							<div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
 								<Loader2 className="size-4 animate-spin" />
-								Loading SSH hosts…
+								{te("settingsProviders.remote.loadingHosts")}
 							</div>
 						) : profiles.length === 0 ? (
 							<PageEmptyState>
-								No SSH hosts yet. Add the address for your first remote
-								environment.
+								{te("settingsProviders.remote.emptyHosts")}
 							</PageEmptyState>
 						) : (
 							profiles.map((profile) => {
@@ -458,9 +482,7 @@ export function RemoteEnvironmentsContent() {
 												<Badge
 													className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
 													variant="outline"
-												>
-													Active
-												</Badge>
+												>{te("settingsProviders.remote.active")}</Badge>
 											) : runtime.connection === "connecting" ? (
 												<Loader2 className="size-4 animate-spin text-muted-foreground" />
 											) : null}
@@ -476,7 +498,7 @@ export function RemoteEnvironmentsContent() {
 					<CardHeader className="px-5">
 						<div className="flex items-center justify-between gap-3">
 							<CardTitle>
-								{selectedProfile?.name ?? "Adding New Host..."}
+								{selectedProfile?.name ?? te("settingsProviders.remote.addingNewHost")}
 							</CardTitle>
 							{draft.id ? (
 								<Button
@@ -491,14 +513,14 @@ export function RemoteEnvironmentsContent() {
 						</div>
 						{hasSavedDestination ? (
 							<CardDescription>
-								Create a new host to change the SSH host, user, or port.
+								{te("settingsProviders.remote.savedDestinationHint")}
 							</CardDescription>
 						) : null}
 					</CardHeader>
 					<CardContent className="space-y-5 px-5">
 						<div className="grid grid-cols-2 gap-4 max-[620px]:grid-cols-1">
 							<div className="space-y-2">
-								<Label htmlFor="remote-name">Name</Label>
+								<Label htmlFor="remote-name">{te("settingsProviders.remote.name")}</Label>
 								<Input
 									disabled={isBusy}
 									id="remote-name"
@@ -508,7 +530,7 @@ export function RemoteEnvironmentsContent() {
 								/>
 							</div>
 							<div className="space-y-2">
-								<Label htmlFor="remote-host">SSH host</Label>
+								<Label htmlFor="remote-host">{te("settingsProviders.remote.sshHost")}</Label>
 								<Input
 									autoCapitalize="none"
 									disabled={isBusy || hasSavedDestination}
@@ -520,7 +542,7 @@ export function RemoteEnvironmentsContent() {
 								/>
 							</div>
 							<div className="space-y-2">
-								<Label htmlFor="remote-user">User (optional)</Label>
+								<Label htmlFor="remote-user">{te("settingsProviders.remote.userOptional")}</Label>
 								<Input
 									autoCapitalize="none"
 									disabled={isBusy || hasSavedDestination}
@@ -532,7 +554,7 @@ export function RemoteEnvironmentsContent() {
 								/>
 							</div>
 							<div className="space-y-2">
-								<Label htmlFor="remote-port">Port</Label>
+								<Label htmlFor="remote-port">{te("settingsProviders.remote.port")}</Label>
 								<Input
 									disabled={isBusy || hasSavedDestination}
 									id="remote-port"
@@ -546,7 +568,7 @@ export function RemoteEnvironmentsContent() {
 												: Number(event.target.value),
 										)
 									}
-									placeholder="22 (from SSH config by default)"
+									placeholder={te("settingsProviders.remote.portPlaceholder")}
 									type="number"
 									value={
 										draft.port === undefined || Number.isNaN(draft.port)
@@ -558,7 +580,7 @@ export function RemoteEnvironmentsContent() {
 						</div>
 
 						<div className="space-y-2">
-							<Label htmlFor="remote-identity">Identity file (optional)</Label>
+							<Label htmlFor="remote-identity">{te("settingsProviders.remote.identityFile")}</Label>
 							<Input
 								disabled={isBusy}
 								id="remote-identity"
@@ -570,8 +592,7 @@ export function RemoteEnvironmentsContent() {
 								value={draft.identityFile ?? ""}
 							/>
 							<p className="text-xs text-muted-foreground">
-								Password sign-in is not supported. The host key must already be
-								trusted in your SSH known_hosts file.
+								{te("settingsProviders.remote.identityHint")}
 							</p>
 						</div>
 
@@ -582,7 +603,7 @@ export function RemoteEnvironmentsContent() {
 						<div className="rounded-lg border bg-muted/30 p-4">
 							<div className="mb-3 flex items-center justify-between gap-3">
 								<div className="flex items-center gap-2">
-									<p className="text-sm font-medium">Environment status</p>
+									<p className="text-sm font-medium">{te("settingsProviders.remote.envStatus")}</p>
 								</div>
 								<Button
 									disabled={isBusy}
@@ -596,31 +617,31 @@ export function RemoteEnvironmentsContent() {
 									) : (
 										<Plug />
 									)}
-									Test Connection
+									{te("settingsProviders.remote.testConnection")}
 								</Button>
 							</div>
 							<div className="grid grid-cols-2 gap-x-5 gap-y-3 max-[620px]:grid-cols-1">
 								<StatusBadge
-									label="Environment"
+									label={te("settingsProviders.remote.statusEnvironment")}
 									value={draft.id === activeProfileId ? "active" : "inactive"}
 								/>
 								<StatusBadge
-									label="Connection"
+									label={te("settingsProviders.remote.statusConnection")}
 									value={selectedRuntime.connection}
 								/>
 								<StatusBadge
-									label="Connection test"
+									label={te("settingsProviders.remote.statusTest")}
 									value={selectedRuntime.test}
 								/>
 								<StatusBadge
-									label="Cline setup"
+									label={te("settingsProviders.remote.statusClineSetup")}
 									value={selectedRuntime.bootstrap}
 								/>
 							</div>
 
 							{selectedRuntime.remotePlatform || selectedRuntime.remoteArch ? (
 								<p className="mt-3 text-xs text-muted-foreground">
-									Remote:{" "}
+									{te("settingsProviders.remote.remotePrefix")}{" "}
 									{[selectedRuntime.remotePlatform, selectedRuntime.remoteArch]
 										.filter(Boolean)
 										.join(" · ")}
@@ -651,7 +672,7 @@ export function RemoteEnvironmentsContent() {
 									{busyAction?.action === "save" ? (
 										<Loader2 className="animate-spin" />
 									) : null}
-									{hasSavedDestination ? "Save" : "Add"}
+									{hasSavedDestination ? te("settingsProviders.remote.save") : te("settingsProviders.remote.add")}
 								</Button>
 							</div>
 						</div>
@@ -667,24 +688,22 @@ export function RemoteEnvironmentsContent() {
 			>
 				<AlertDialogContent>
 					<AlertDialogHeader>
-						<AlertDialogTitle>Delete SSH host?</AlertDialogTitle>
+						<AlertDialogTitle>{te("settingsProviders.remote.deleteTitle")}</AlertDialogTitle>
 						<AlertDialogDescription>
 							{deleteTarget
-								? `Delete “${deleteTarget.name}” from remote environments? Projects and Cline session data remain on the remote host.`
-								: "Delete this SSH host from remote environments?"}
+								? te("settingsProviders.remote.deleteConfirm", { name: deleteTarget.name })
+								: te("settingsProviders.remote.deleteFallback")}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>
-						<AlertDialogCancel disabled={isBusy}>Cancel</AlertDialogCancel>
+						<AlertDialogCancel disabled={isBusy}>{te("settingsProviders.remote.cancel")}</AlertDialogCancel>
 						<AlertDialogAction
 							className={buttonVariants({ variant: "destructive" })}
 							disabled={isBusy || !deleteTarget}
 							onClick={() => {
 								if (deleteTarget) void deleteProfile(deleteTarget);
 							}}
-						>
-							Delete
-						</AlertDialogAction>
+						>{te("settingsProviders.remote.delete")}</AlertDialogAction>
 					</AlertDialogFooter>
 				</AlertDialogContent>
 			</AlertDialog>

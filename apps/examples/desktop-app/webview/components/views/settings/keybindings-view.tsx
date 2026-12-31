@@ -5,7 +5,10 @@ import { Keyboard } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useLocale } from "@/contexts/locale-context";
 import { desktopClient } from "@/lib/desktop-client";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
+import { en, zhCN } from "@/lib/i18n-ext/settings-core";
 import {
 	acceleratorFromEvent,
 	acceleratorKeys,
@@ -31,9 +34,13 @@ function ShortcutRecorder({
 	value: string;
 	onChange: (key: string) => void;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const [recording, setRecording] = useState(false);
 	const [invalidShortcut, setInvalidShortcut] = useState(false);
-	const modifierHint = isMacPlatform() ? "⌘, ⌃, or ⌥" : "Ctrl or Alt";
+	const modifierHint = isMacPlatform()
+		? te("settingsCore.modifierHintMac")
+		: te("settingsCore.modifierHintOther");
 
 	useEffect(() => {
 		if (!recording) return;
@@ -76,15 +83,15 @@ function ShortcutRecorder({
 				setRecording((current) => !current);
 			}}
 			size="sm"
-			title={`Click, then press a shortcut with ${modifierHint}, or F1–F24. Esc cancels, Backspace unbinds.`}
+			title={te("settingsCore.recorderTitle", { modifierHint })}
 			type="button"
 			variant="outline"
 		>
 			{recording ? (
 				invalidShortcut ? (
-					`Use ${modifierHint}, or F1–F24`
+					te("settingsCore.useModifierOrFunction", { modifierHint })
 				) : (
-					"Press shortcut…"
+					te("settingsCore.pressShortcut")
 				)
 			) : value ? (
 				<KbdGroup>
@@ -93,13 +100,15 @@ function ShortcutRecorder({
 					))}
 				</KbdGroup>
 			) : (
-				"Unbound"
+				te("settingsCore.unbound")
 			)}
 		</Button>
 	);
 }
 
 export function KeybindingsContent() {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const stored = useKeybindings();
 	const [draft, setDraft] = useState<ResolvedKeybindings>(stored);
 	const [error, setError] = useState<string | null>(null);
@@ -155,24 +164,24 @@ export function KeybindingsContent() {
 							type="button"
 							variant="outline"
 						>
-							Open keybindings.json
+							{te("settingsCore.openKeybindingsFile")}
 						</Button>
 						<Button
 							onClick={() => persist(defaultKeybindings())}
 							type="button"
 							variant="outline"
 						>
-							Reset to defaults
+							{te("settingsCore.resetToDefaults")}
 						</Button>
 					</div>
 				}
-				description="Click a shortcut to record a new one. Changes are saved to local keybindings.json file"
+				description={te("settingsCore.keybindingsDescription")}
 				icon={Keyboard}
-				title="Keybindings"
+				title={te("settingsCore.keybindingsTitle")}
 			/>
 			{error ? (
 				<p className="mb-4 text-sm text-destructive">
-					Could not save keybindings: {error}
+					{te("settingsCore.keybindingsSaveFailed", { error })}
 				</p>
 			) : null}
 			<div className="divide-y rounded-lg border">
@@ -191,7 +200,7 @@ export function KeybindingsContent() {
 								</p>
 								{conflict ? (
 									<p className="mt-1 text-xs text-destructive">
-										Also assigned to “{conflict}”.
+										{te("settingsCore.alsoAssignedTo", { conflict })}
 									</p>
 								) : null}
 							</div>
@@ -201,9 +210,9 @@ export function KeybindingsContent() {
 										className="flex items-center gap-2 text-xs text-muted-foreground"
 										htmlFor={`keybinding-hold-${definition.id}`}
 									>
-										Hold (s)
+										{te("settingsCore.holdSecondsLabel")}
 										<Input
-											aria-label={`${definition.label} hold time in seconds`}
+											aria-label={`${definition.label} ${te("settingsCore.holdTimeSeconds")}`}
 											id={`keybinding-hold-${definition.id}`}
 											className="h-8 w-16"
 											min={0}

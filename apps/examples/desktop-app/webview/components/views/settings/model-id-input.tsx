@@ -3,6 +3,9 @@
 import { X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useLocale } from "@/contexts/locale-context";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
+import { en, zhCN } from "@/lib/i18n-ext/settings-core";
 
 export function ModelIdInput({
 	models,
@@ -13,6 +16,8 @@ export function ModelIdInput({
 	onChange: (models: string[]) => void;
 	disabled?: boolean;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const [modelInput, setModelInput] = useState("");
 
 	const addPendingModel = () => {
@@ -32,7 +37,7 @@ export function ModelIdInput({
 				>
 					<span className="font-mono">{model}</span>
 					<Button
-						aria-label={`Remove ${model}`}
+						aria-label={te("settingsCore.removeModel", { model })}
 						className="text-foreground hover:text-foreground"
 						disabled={disabled}
 						onClick={() => onChange(models.filter((entry) => entry !== model))}
@@ -62,7 +67,9 @@ export function ModelIdInput({
 						onChange(models.slice(0, -1));
 					}
 				}}
-				placeholder={models.length === 0 ? "Type model ID and press Enter" : ""}
+				placeholder={
+					models.length === 0 ? te("settingsCore.modelIdPlaceholder") : ""
+				}
 				type="text"
 				value={modelInput}
 			/>

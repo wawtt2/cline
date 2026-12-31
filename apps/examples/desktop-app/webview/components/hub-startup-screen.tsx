@@ -7,6 +7,7 @@ import {
 	WindowTitleBar,
 	WindowTitleBarProvider,
 } from "@/components/window-title-bar";
+import { useLocale } from "@/contexts/locale-context";
 import type { useHubStartup } from "@/hooks/use-hub-startup";
 import { desktopClient } from "@/lib/desktop-client";
 
@@ -21,6 +22,7 @@ export function HubStartupScreen({
 	transport,
 	hub,
 }: ReturnType<typeof useHubStartup>) {
+	const { t } = useLocale();
 	const connected = transport === "connected";
 	const [backendUnresponsive, setBackendUnresponsive] = useState(false);
 	const [exportStatus, setExportStatus] = useState<string | null>(null);
@@ -38,12 +40,12 @@ export function HubStartupScreen({
 	}, [connected]);
 
 	const exportDiagnostics = async () => {
-		setExportStatus("Exporting diagnostics…");
+		setExportStatus(t("hub.exportingDiagnostics"));
 		try {
 			const result = await desktopClient.invoke<{ path: string }>(
 				"export_diagnostics",
 			);
-			setExportStatus(`Diagnostics saved to ${result.path}`);
+			setExportStatus(t("hub.diagnosticsSaved", { path: result.path }));
 		} catch (error) {
 			setExportStatus(error instanceof Error ? error.message : String(error));
 		}
@@ -54,30 +56,31 @@ export function HubStartupScreen({
 		content = (
 			<>
 				<h1 className="text-base font-medium">
-					Cline's desktop backend isn't responding
+					{t("hub.backendUnresponsiveTitle")}
 				</h1>
 				<p className="text-sm text-muted-foreground">
-					Cline keeps trying in the background. Reload to try again now.
+					{t("hub.backendUnresponsiveBody")}
 				</p>
-				<Button onClick={() => window.location.reload()}>Reload</Button>
+				<Button onClick={() => window.location.reload()}>
+					{t("hub.reload")}
+				</Button>
 			</>
 		);
 	} else if (connected && hub.state === "failed") {
 		content = (
 			<>
 				<h1 className="text-base font-medium">
-					Cline couldn't connect to its Hub
+					{t("hub.connectFailedTitle")}
 				</h1>
 				<p className="text-sm text-muted-foreground">
-					{hub.error} Retry, or export diagnostics and share the file with the
-					Cline team if this keeps happening.
+					{t("hub.connectFailedBody", { error: hub.error ?? "" })}
 				</p>
 				<div className="flex gap-2">
 					<Button onClick={() => void desktopClient.invoke("retry_hub")}>
-						Retry
+						{t("hub.retry")}
 					</Button>
 					<Button variant="outline" onClick={() => void exportDiagnostics()}>
-						Export diagnostics
+						{t("hub.exportDiagnostics")}
 					</Button>
 				</div>
 				{exportStatus ? (
@@ -95,7 +98,7 @@ export function HubStartupScreen({
 					className="size-6 animate-spin text-muted-foreground"
 				/>
 				<output className="text-sm text-muted-foreground">
-					Starting Cline…
+					{t("hub.starting")}
 				</output>
 			</>
 		);

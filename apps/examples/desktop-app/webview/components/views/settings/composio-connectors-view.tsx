@@ -45,6 +45,9 @@ import { runProviderOAuthLogin } from "@/lib/provider-connection";
 import { invalidateProviderCatalogCache } from "@/lib/provider-model-catalog";
 import { useComposioConnections } from "@/lib/use-composio-connections";
 import { cn } from "@/lib/utils";
+import { useLocale } from "@/contexts/locale-context";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
+import { en as settingsProvidersEn, zhCN as settingsProvidersZhCN } from "@/lib/i18n-ext/settings-providers";
 
 /** Shared connector browser for Customize and Marketplace. */
 
@@ -160,6 +163,8 @@ export function ConnectorActionButton({
 	/** Opens the detail dialog; used by the View state in list rows. */
 	onView?: () => void;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(settingsProvidersEn, settingsProvidersZhCN)(locale);
 	if (status === "connected") {
 		if (!showUninstall) {
 			return (
@@ -171,9 +176,7 @@ export function ConnectorActionButton({
 					size={size}
 					type="button"
 					variant="default"
-				>
-					View
-				</Button>
+				>{te("settingsProviders.composio.view")}</Button>
 			);
 		}
 		return (
@@ -191,9 +194,7 @@ export function ConnectorActionButton({
 					<Loader2 className="size-4 animate-spin" />
 				) : (
 					<Trash2 className="size-4" />
-				)}
-				Uninstall
-			</Button>
+				)}{te("settingsProviders.composio.uninstall")}</Button>
 		);
 	}
 	if (status === "pending") {
@@ -207,9 +208,7 @@ export function ConnectorActionButton({
 				type="button"
 				variant="ghost"
 			>
-				<Loader2 className="size-4 animate-spin" />
-				Cancel
-			</Button>
+				<Loader2 className="size-4 animate-spin" />{te("settingsProviders.composio.cancel")}</Button>
 		);
 	}
 	return (
@@ -223,9 +222,7 @@ export function ConnectorActionButton({
 			type="button"
 			variant="default"
 		>
-			{busy ? <Loader2 className="size-4 animate-spin" /> : null}
-			Install
-		</Button>
+			{busy ? <Loader2 className="size-4 animate-spin" /> : null}{te("settingsProviders.composio.install")}</Button>
 	);
 }
 
@@ -250,6 +247,8 @@ export function ComposioConnectorsView({
 		onOpenDetails: () => void;
 	}) => ReactNode;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(settingsProvidersEn, settingsProvidersZhCN)(locale);
 	const {
 		status,
 		statusBySlug,
@@ -407,7 +406,7 @@ export function ComposioConnectorsView({
 	if (loadError && !status) {
 		return (
 			<p className="select-text text-sm text-destructive" role="alert">
-				Failed to load connectors: {loadError}
+				{te("settingsProviders.composio.loadConnectorsFailed", { error: loadError })}
 			</p>
 		);
 	}
@@ -415,7 +414,7 @@ export function ComposioConnectorsView({
 	if (!status) {
 		return (
 			<output
-				aria-label="Loading connectors"
+				aria-label={te("settingsProviders.composio.loadingConnectorsAria")}
 				className="flex items-center justify-center py-16"
 			>
 				<Loader2 className="size-6 animate-spin text-muted-foreground" />
@@ -432,7 +431,7 @@ export function ComposioConnectorsView({
 		// The Marketplace hides its connector section in this case.
 		return (
 			<p className="text-sm text-muted-foreground">
-				Connectors aren&apos;t available.
+				{te("settingsProviders.composio.notAvailable")}
 			</p>
 		);
 	}
@@ -473,7 +472,7 @@ export function ComposioConnectorsView({
 	const catalogList =
 		catalogLoading && !catalog ? (
 			<output
-				aria-label="Loading connector catalog"
+				aria-label={te("settingsProviders.composio.loadingCatalogAria")}
 				className="flex items-center justify-center py-10"
 			>
 				<Loader2 className="size-5 animate-spin text-muted-foreground" />
@@ -488,9 +487,7 @@ export function ComposioConnectorsView({
 					size="sm"
 					type="button"
 					variant="outline"
-				>
-					Retry
-				</Button>
+				>{te("settingsProviders.composio.retry")}</Button>
 			</div>
 		) : (
 			<>
@@ -538,8 +535,8 @@ export function ComposioConnectorsView({
 					{visibleCatalog.length === 0 ? (
 						<p className="py-4 text-sm text-muted-foreground">
 							{trimmedQuery
-								? `No connectors match "${query.trim()}".`
-								: "No connectors are available for your account yet."}
+								? te("settingsProviders.composio.noConnectorsMatch", { query: query.trim() })
+								: te("settingsProviders.composio.noConnectorsAvailable")}
 						</p>
 					) : null}
 				</div>
@@ -548,8 +545,7 @@ export function ComposioConnectorsView({
 				) : null}
 				{!appendOnScroll && hiddenCount > 0 ? (
 					<p className="text-xs text-muted-foreground">
-						Showing the {CATALOG_PREVIEW_COUNT} most-used connectors — search to
-						find {hiddenCount} more.
+						{te("settingsProviders.composio.showingPreview", { count: CATALOG_PREVIEW_COUNT, hidden: hiddenCount })}
 					</p>
 				) : null}
 			</>
@@ -571,11 +567,10 @@ export function ComposioConnectorsView({
 				<div className="grid gap-4">
 					<div className="flex items-center justify-between gap-3">
 						<p className="text-sm text-muted-foreground">
-							Connect your accounts to give Cline tools for your favorite apps.
-							Tools become available in new sessions.
+							{te("settingsProviders.composio.installedIntro")}
 						</p>
 						<Button
-							aria-label="Refresh connectors"
+							aria-label={te("settingsProviders.composio.refreshConnectorsAria")}
 							disabled={refreshing}
 							onClick={() => void refresh()}
 							size="sm"
@@ -589,16 +584,14 @@ export function ComposioConnectorsView({
 					</div>
 					{loadError ? (
 						<p className="text-xs text-destructive" role="alert">
-							Failed to refresh connectors: {loadError}
+							{te("settingsProviders.composio.refreshFailed", { error: loadError })}
 						</p>
 					) : null}
 				</div>
 
 				<section className="grid min-w-0 gap-3">
 					<div className="flex items-center justify-between gap-3">
-						<h2 className="text-base font-semibold text-foreground">
-							Installed
-						</h2>
+						<h2 className="text-base font-semibold text-foreground">{te("settingsProviders.composio.installed")}</h2>
 						<span className="text-sm text-muted-foreground">
 							{installedEntries.length}
 						</span>
@@ -607,10 +600,10 @@ export function ComposioConnectorsView({
 						<div className="relative">
 							<Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
 							<Input
-								aria-label="Search installed connectors"
+								aria-label={te("settingsProviders.composio.searchInstalled")}
 								className="h-10 pl-8"
 								onChange={(event) => setInstalledQuery(event.target.value)}
-								placeholder="Search installed connectors"
+								placeholder={te("settingsProviders.composio.searchInstalled")}
 								value={installedQuery}
 							/>
 						</div>
@@ -638,8 +631,8 @@ export function ComposioConnectorsView({
 					) : (
 						<div className="rounded-lg border border-dashed bg-card p-6 text-center text-sm text-muted-foreground">
 							{trimmedInstalledQuery
-								? `No installed connectors match "${installedQuery.trim()}".`
-								: "No connectors installed. Install a connector below or ask Cline about it in a task."}
+								? te("settingsProviders.composio.noInstalledMatch", { query: installedQuery.trim() })
+								: te("settingsProviders.composio.noInstalled")}
 						</div>
 					)}
 				</section>
@@ -648,12 +641,9 @@ export function ComposioConnectorsView({
 					<section className="grid min-w-0 gap-3">
 						<div className="flex items-center justify-between gap-3">
 							<div className="grid gap-0.5">
-								<h2 className="text-base font-semibold text-foreground">
-									Suggested
-								</h2>
+								<h2 className="text-base font-semibold text-foreground">{te("settingsProviders.composio.suggested")}</h2>
 								<p className="text-xs text-muted-foreground">
-									Connector combinations that work well together. Install the
-									ones you are missing to unlock the workflow.
+									{te("settingsProviders.composio.suggestedDesc")}
 								</p>
 							</div>
 							<span className="text-sm text-muted-foreground">
@@ -678,7 +668,7 @@ export function ComposioConnectorsView({
 
 				<section className="grid min-w-0 gap-3">
 					<div className="flex items-center justify-between gap-3">
-						<h2 className="text-base font-semibold text-foreground">Browse</h2>
+						<h2 className="text-base font-semibold text-foreground">{te("settingsProviders.composio.browse")}</h2>
 						{catalog ? (
 							<span className="text-sm text-muted-foreground">
 								{matchingCatalog.length}
@@ -689,10 +679,10 @@ export function ComposioConnectorsView({
 						<div className="relative">
 							<Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
 							<Input
-								aria-label="Search all connectors"
+								aria-label={te("settingsProviders.composio.searchAll")}
 								className="h-10 pl-8"
 								onChange={(event) => setLocalQuery(event.target.value)}
-								placeholder="Search all connectors"
+								placeholder={te("settingsProviders.composio.searchAll")}
 								value={localQuery}
 							/>
 						</div>
@@ -710,9 +700,7 @@ export function ComposioConnectorsView({
 			{!renderItem ? (
 				<div className="flex flex-wrap items-center justify-between gap-3">
 					<p className="text-sm text-muted-foreground">
-						<Badge className="mr-1">Beta</Badge>Connect your accounts to give
-						Cline tools for your favorite apps. Tools will become available in
-						new sessions.
+						<Badge className="mr-1">Beta</Badge>{te("settingsProviders.composio.betaIntro")}
 					</p>
 					{searchQuery === undefined ? (
 						<div className="relative">
@@ -720,8 +708,8 @@ export function ComposioConnectorsView({
 							<Input
 								className="h-8 w-64 pl-8"
 								onChange={(event) => setLocalQuery(event.target.value)}
-								aria-label="Search connectors"
-								placeholder="Search connectors"
+								aria-label={te("settingsProviders.composio.searchConnectors")}
+								placeholder={te("settingsProviders.composio.searchConnectors")}
 								value={query}
 							/>
 						</div>
@@ -756,6 +744,8 @@ function ConnectorsUnavailable({
 	onRefresh: () => Promise<void>;
 	refreshing: boolean;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(settingsProvidersEn, settingsProvidersZhCN)(locale);
 	const { user, accountReady, refreshAccount } = useAccount();
 	const { canSignUp } = useFeatureFlags().capabilities;
 	const [signingIn, setSigningIn] = useState(false);
@@ -782,7 +772,7 @@ function ConnectorsUnavailable({
 	if (!signedIn && !accountReady) {
 		return (
 			<output
-				aria-label="Loading account"
+				aria-label={te("settingsProviders.composio.loadingAccountAria")}
 				className="flex items-center justify-center py-16"
 			>
 				<Loader2 className="size-6 animate-spin text-muted-foreground" />
@@ -805,13 +795,12 @@ function ConnectorsUnavailable({
 				<div className="grid gap-2">
 					<h2 className="text-lg font-semibold text-foreground">
 						{signedIn
-							? "Connectors aren't enabled for your account yet"
-							: "Sign in to Cline to use connectors"}
+							? te("settingsProviders.composio.notEnabledTitle") : te("settingsProviders.composio.signInTitle")}
 					</h2>
 					<p className="text-sm text-muted-foreground">
 						{signedIn
-							? "Connectors are rolling out in beta. Once your Cline account has access, Gmail, Slack, GitHub, and hundreds of other apps will show up here with one-click install."
-							: "Connectors give Cline tools for Gmail, Slack, GitHub, and hundreds of other apps with a quick sign-in to each, no API keys. They require a Cline account."}
+							? te("settingsProviders.composio.notEnabledDesc")
+							: te("settingsProviders.composio.signInDesc")}
 					</p>
 				</div>
 				{signedIn ? (
@@ -822,9 +811,7 @@ function ConnectorsUnavailable({
 						type="button"
 						variant="outline"
 					>
-						<RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
-						Check again
-					</Button>
+						<RefreshCw className={cn("size-4", refreshing && "animate-spin")} />{te("settingsProviders.composio.checkAgain")}</Button>
 				) : (
 					<div className="flex flex-wrap items-center justify-center gap-2">
 						<Button
@@ -838,7 +825,7 @@ function ConnectorsUnavailable({
 							) : (
 								<LogIn className="size-4" />
 							)}
-							{signingIn ? "Waiting for browser…" : "Sign in"}
+							{signingIn ? te("settingsProviders.composio.waitingForBrowser") : te("settingsProviders.composio.signIn")}
 						</Button>
 						{canSignUp && (
 							<Button
@@ -847,15 +834,14 @@ function ConnectorsUnavailable({
 								type="button"
 								variant="outline"
 							>
-								Create account
-								<ExternalLink className="size-4" />
+								{te("settingsProviders.composio.createAccount")}<ExternalLink className="size-4" />
 							</Button>
 						)}
 					</div>
 				)}
 				{signingIn && deviceUserCode ? (
 					<p className="text-sm text-muted-foreground">
-						Confirm this code in your browser:{" "}
+						{te("settingsProviders.composio.confirmCode")}{" "}
 						<span className="font-mono font-medium text-foreground">
 							{deviceUserCode}
 						</span>
@@ -949,12 +935,14 @@ function ConnectorCard({
 	onDisconnect: () => void;
 	onOpenDetails: () => void;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(settingsProvidersEn, settingsProvidersZhCN)(locale);
 	const status = summary?.status ?? "not_connected";
 	const toolCount = entry.toolsCount;
 	return (
 		// biome-ignore lint/a11y/useSemanticElements: The card contains a nested action button, so the wrapper cannot be a native button.
 		<div
-			aria-label={`Open ${entry.name} details`}
+			aria-label={te("settingsProviders.composio.openDetailsAria", { name: entry.name })}
 			className="relative grid min-w-0 cursor-pointer gap-2 rounded-lg border bg-card p-4 text-left transition-colors hover:bg-surface-hover-lighter focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
 			onClick={(event) => {
 				if (
@@ -999,13 +987,11 @@ function ConnectorCard({
 						{entry.name}
 					</span>
 					{status === "pending" ? (
-						<Badge variant="outline" className="shrink-0 text-muted-foreground">
-							Authorizing…
-						</Badge>
+						<Badge variant="outline" className="shrink-0 text-muted-foreground">{te("settingsProviders.composio.authorizing")}</Badge>
 					) : null}
 					{toolCount ? (
 						<Badge variant="outline" className="shrink-0 text-muted-foreground">
-							{toolCount} {toolCount === 1 ? "tool" : "tools"}
+							{toolCount === 1 ? te("settingsProviders.composio.toolCountOne", { count: toolCount }) : te("settingsProviders.composio.toolCountMany", { count: toolCount })}
 						</Badge>
 					) : null}
 				</span>
@@ -1041,6 +1027,8 @@ function RecipeCard({
 	onConnect: (slug: ComposioToolkitSlug) => void;
 	onCancel: (slug: ComposioToolkitSlug) => void;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(settingsProvidersEn, settingsProvidersZhCN)(locale);
 	const error = recipe.connectors.some(
 		(connector) => connector.slug === actionError?.toolkit,
 	)
@@ -1088,8 +1076,8 @@ function RecipeCard({
 						<Button
 							aria-label={
 								status === "pending"
-									? `Cancel ${connector.name}`
-									: `Install ${connector.name}`
+									? te("settingsProviders.composio.cancelConnectorAria", { name: connector.name })
+									: te("settingsProviders.composio.installConnectorAria", { name: connector.name })
 							}
 							disabled={busy}
 							key={connector.slug}
@@ -1142,6 +1130,8 @@ function ConnectorDetailDialog({
 	onDisconnect: () => void;
 	onOpenChange: (open: boolean) => void;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(settingsProvidersEn, settingsProvidersZhCN)(locale);
 	const status = summary?.status ?? "not_connected";
 	return (
 		<Dialog onOpenChange={onOpenChange} open={entry !== null}>
@@ -1174,7 +1164,7 @@ function ConnectorDetailDialog({
 							<dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">
 								{entry.categories && entry.categories.length > 0 ? (
 									<>
-										<dt className="text-muted-foreground">Category</dt>
+										<dt className="text-muted-foreground">{te("settingsProviders.composio.category")}</dt>
 										<dd className="flex flex-wrap gap-1">
 											{entry.categories.map((category) => (
 												<Badge
@@ -1190,7 +1180,7 @@ function ConnectorDetailDialog({
 								) : null}
 								{summary?.connectedAt ? (
 									<>
-										<dt className="text-muted-foreground">Connected</dt>
+										<dt className="text-muted-foreground">{te("settingsProviders.composio.connected")}</dt>
 										<dd className="text-foreground">
 											{new Date(summary.connectedAt).toLocaleString()}
 										</dd>
@@ -1198,7 +1188,7 @@ function ConnectorDetailDialog({
 								) : null}
 								{typeof entry.toolsCount === "number" ? (
 									<>
-										<dt className="text-muted-foreground">Tools</dt>
+										<dt className="text-muted-foreground">{te("settingsProviders.composio.toolsLabel")}</dt>
 										<dd className="text-foreground">{entry.toolsCount}</dd>
 									</>
 								) : null}
@@ -1207,7 +1197,7 @@ function ConnectorDetailDialog({
 							{status === "pending" ? (
 								<p className="inline-flex items-center gap-2 text-sm text-muted-foreground">
 									<Loader2 className="size-4 animate-spin" />
-									Finish authorizing {entry.name} in your browser…
+									{te("settingsProviders.composio.finishAuthorizing", { name: entry.name })}
 								</p>
 							) : null}
 

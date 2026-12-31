@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useLocale } from "@/contexts/locale-context";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -39,6 +40,8 @@ import {
 	type PullRequestStatus,
 	summarizeChecks,
 } from "@/lib/pull-request";
+import { en, zhCN } from "@/lib/i18n-ext/chat-sessions";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
 import { trackPullRequestEvent } from "@/lib/pull-request-telemetry";
 import { cn } from "@/lib/utils";
 
@@ -68,20 +71,44 @@ function pullRequestIcon(pr: PullRequest) {
 	return GitPullRequest;
 }
 
-function checksLabel(checks: PullRequestCheck[]) {
+type TranslateFn = ReturnType<ReturnType<typeof createExtTranslate>>;
+
+function checksLabel(
+	checks: PullRequestCheck[],
+	te: TranslateFn,
+): string {
 	const count = (state: PullRequestCheck["state"]) =>
 		checks.filter((check) => check.state === state).length;
 	switch (summarizeChecks(checks)) {
 		case "failure":
-			return `${count("failure")} of ${checks.length} checks failed`;
+			return te("chatSessions.pr.checksFailed", {
+				failed: count("failure"),
+				total: checks.length,
+			});
 		case "pending":
-			return `${count("pending")} of ${checks.length} checks running`;
+			return te("chatSessions.pr.checksRunning", {
+				running: count("pending"),
+				total: checks.length,
+			});
 		case "success":
-			return "All checks passed";
+			return te("chatSessions.pr.allPassed");
 		case "skipped":
-			return "Checks skipped";
+			return te("chatSessions.pr.checksSkipped");
 		default:
-			return "No checks";
+			return te("chatSessions.pr.noChecks");
+	}
+}
+
+function checkStateLabel(state: PullRequestCheck["state"], te: TranslateFn) {
+	switch (state) {
+		case "pending":
+			return te("chatSessions.pr.checkStatePending");
+		case "success":
+			return te("chatSessions.pr.checkStateSuccess");
+		case "failure":
+			return te("chatSessions.pr.checkStateFailure");
+		case "skipped":
+			return te("chatSessions.pr.checkStateSkipped");
 	}
 }
 
@@ -106,6 +133,8 @@ export function PullRequestMenu({
 }
 
 function WorkspacePullRequestMenu({ cwd }: { cwd: string }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const [data, setData] = useState<PullRequestStatus | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const refresh = useRef<() => void>(() => {});
@@ -148,7 +177,7 @@ function WorkspacePullRequestMenu({ cwd }: { cwd: string }) {
 						setError(
 							cause instanceof Error
 								? cause.message
-								: "Could not load pull request status.",
+								: te("chatSessions.pr.loadFailed"),
 						);
 					}
 				}
@@ -177,8 +206,8 @@ function WorkspacePullRequestMenu({ cwd }: { cwd: string }) {
 		} catch {
 			toast({
 				variant: "destructive",
-				title: "Could not open the link",
-				description: "Your browser did not open. Try again.",
+				title: te("chatSessions.pr.openLinkFailedTitle"),
+				description: te("chatSessions.pr.openLinkFailedDescription"),
 			});
 		}
 	}
@@ -186,12 +215,12 @@ function WorkspacePullRequestMenu({ cwd }: { cwd: string }) {
 	async function copyBranch(branch: string) {
 		try {
 			await navigator.clipboard.writeText(branch);
-			toast({ title: "Branch name copied" });
+			toast({ title: te("chatSessions.pr.branchCopied") });
 		} catch {
 			toast({
 				variant: "destructive",
-				title: "Copy failed",
-				description: "The branch name could not be copied to the clipboard.",
+				title: te("chatSessions.pr.copyFailedTitle"),
+				description: te("chatSessions.pr.copyFailedDescription"),
 			});
 		}
 	}
@@ -203,10 +232,13 @@ function WorkspacePullRequestMenu({ cwd }: { cwd: string }) {
 	const ci = summarizeChecks(pr?.checks ?? []);
 	const PrIcon = pr ? pullRequestIcon(pr) : GitPullRequestCreateArrow;
 	const triggerLabel = pr
-		? `Pull request #${pr.number}: ${status?.label}`
+		? te("chatSessions.pr.trigger", {
+				number: pr.number,
+				status: status?.label ?? "",
+			})
 		: error
-			? "Pull request status unavailable"
-			: "Create a pull request";
+			? te("chatSessions.pr.unavailable")
+			: te("chatSessions.pr.create");
 
 	return (
 		<DropdownMenu>
@@ -281,7 +313,7 @@ function WorkspacePullRequestMenu({ cwd }: { cwd: string }) {
 							}}
 						>
 							<GitHubIcon />
-							Open on GitHub
+							{te("chatSessions.pr.openOnGitHub")}
 							<ArrowUpRight className="ml-auto" />
 						</DropdownMenuItem>
 						{pr.checks.length > 0 ? (
@@ -299,7 +331,7 @@ function WorkspacePullRequestMenu({ cwd }: { cwd: string }) {
 											className={cn("size-2 rounded-full", checkDotColors[ci])}
 										/>
 									</span>
-									{checksLabel(pr.checks)}
+									{checksLabel(pr.checks, te)}
 								</DropdownMenuSubTrigger>
 								{/* Portaled so the main menu's scroll container doesn't clip it. */}
 								<DropdownMenuPortal>
@@ -325,7 +357,7 @@ function WorkspacePullRequestMenu({ cwd }: { cwd: string }) {
 														{check.name}
 													</span>
 													<span className="text-xs text-muted-foreground">
-														{check.state}
+														{checkStateLabel(check.state, te)}
 													</span>
 												</DropdownMenuItem>
 											))}
@@ -335,7 +367,7 @@ function WorkspacePullRequestMenu({ cwd }: { cwd: string }) {
 						) : (
 							<DropdownMenuItem disabled>
 								<CircleMinus />
-								No checks
+								{te("chatSessions.pr.noChecks")}
 							</DropdownMenuItem>
 						)}
 					</>
@@ -349,23 +381,23 @@ function WorkspacePullRequestMenu({ cwd }: { cwd: string }) {
 							}}
 						>
 							<X />
-							Dismiss
+							{te("chatSessions.pr.dismiss")}
 						</DropdownMenuItem>
 					</>
 				) : data?.createUrl ? (
 					<>
 						<p className="px-2 py-1.5 text-xs text-muted-foreground">
-							No pull request for this branch yet.
+							{te("chatSessions.pr.noPrYet")}
 						</p>
 						<DropdownMenuItem
 							onSelect={() => {
 								trackPullRequestEvent("create_clicked", data);
 								if (data.createUrl) void open(data.createUrl);
 							}}
-							title="Open GitHub’s comparison form for this branch. Push your commits before submitting."
+							title={te("chatSessions.pr.createTitle")}
 						>
 							<GitPullRequestCreateArrow />
-							Create pull request
+							{te("chatSessions.pr.createPr")}
 							<ArrowUpRight className="ml-auto" />
 						</DropdownMenuItem>
 					</>
@@ -374,7 +406,7 @@ function WorkspacePullRequestMenu({ cwd }: { cwd: string }) {
 				{data?.branch ? (
 					<DropdownMenuItem onSelect={() => void copyBranch(data.branch)}>
 						<Copy />
-						Copy branch name
+						{te("chatSessions.pr.copyBranch")}
 					</DropdownMenuItem>
 				) : null}
 				<DropdownMenuItem
@@ -387,7 +419,7 @@ function WorkspacePullRequestMenu({ cwd }: { cwd: string }) {
 					}}
 				>
 					<RefreshCw className={cn(loading && "animate-spin")} />
-					Refresh status
+					{te("chatSessions.pr.refreshStatus")}
 				</DropdownMenuItem>
 			</DropdownMenuContent>
 		</DropdownMenu>

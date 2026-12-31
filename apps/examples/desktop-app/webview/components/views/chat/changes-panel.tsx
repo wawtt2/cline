@@ -3,6 +3,7 @@
 import { Check, Copy, ExternalLink, GitBranch, Loader2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useLocale } from "@/contexts/locale-context";
 import { toast } from "@/hooks/use-toast";
 import { desktopClient } from "@/lib/desktop-client";
 import {
@@ -13,6 +14,8 @@ import {
 	sumChanges,
 } from "@/lib/session-changes";
 import type { SessionFileDiff } from "@/lib/session-diff";
+import { en, zhCN } from "@/lib/i18n-ext/chat-sessions";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
 import { cn } from "@/lib/utils";
 import { resolveWorkspaceFilePath } from "@/lib/workspace-paths";
 import { FileIcon } from "./file-icons";
@@ -68,6 +71,8 @@ export function ChangesPanel({
 	onOpenGit,
 	onClose,
 }: ChangesPanelProps) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const [contents, setContents] = useState<Map<string, ContentsState>>(
 		() => new Map(),
 	);
@@ -136,11 +141,11 @@ export function ChangesPanel({
 		} catch {
 			toast({
 				variant: "destructive",
-				title: "Copy failed",
-				description: "The file path could not be copied to the clipboard.",
+				title: te("chatSessions.changes.copyFailedTitle"),
+				description: te("chatSessions.changes.copyFailedDescription"),
 			});
 		}
-	}, []);
+	}, [te]);
 
 	const handleOpenInEditor = useCallback(
 		async (path: string) => {
@@ -152,30 +157,30 @@ export function ChangesPanel({
 			} catch (error) {
 				toast({
 					variant: "destructive",
-					title: "Could not open file",
+					title: te("chatSessions.changes.openFailedTitle"),
 					description:
 						error instanceof Error
 							? error.message
-							: "The file could not be opened in an editor.",
+							: te("chatSessions.changes.openFailedDescription"),
 				});
 			}
 		},
-		[environmentId],
+		[environmentId, te],
 	);
 
 	const scopeOptions: Array<{ scope: ChangesScope; label: string }> = [
-		{ scope: "last-turn", label: "Last turn" },
-		{ scope: "session", label: "Session" },
+		{ scope: "last-turn", label: te("chatSessions.changes.lastTurn") },
+		{ scope: "session", label: te("chatSessions.changes.session") },
 	];
 	const notice = usingFallback
-		? `${changes?.unavailableReason ?? "Git checkpoints are unavailable."} Showing edits reconstructed from this session's tool calls.`
+		? `${changes?.unavailableReason ?? te("chatSessions.changes.unavailableFallback")}${te("chatSessions.changes.reconstructedSuffix")}`
 		: set?.omitted
-			? `${set.omitted} more changed files are not listed.`
+			? te("chatSessions.changes.omitted", { count: set.omitted })
 			: null;
 	const description =
 		activeScope === "session"
-			? "since the session started"
-			: "in the last turn";
+			? te("chatSessions.changes.descriptionSession")
+			: te("chatSessions.changes.descriptionLastTurn");
 
 	return (
 		<WorkspacePanelFrame id="changes-panel">
@@ -185,7 +190,7 @@ export function ChangesPanel({
 			>
 				<div className="shrink-0 border-b border-border/70 p-2">
 					<div
-						aria-label="Change scope"
+						aria-label={te("chatSessions.changes.scope")}
 						className="flex h-7 items-center rounded-md bg-secondary p-0.5 text-[11px]"
 						role="tablist"
 					>
@@ -215,7 +220,12 @@ export function ChangesPanel({
 						<span className="text-destructive">-{totals.deletions}</span>
 					</span>
 					<span className="truncate">
-						· {files.length} file{files.length === 1 ? "" : "s"}
+						·{" "}
+						{files.length === 1
+							? te("chatSessions.changes.fileOne", { count: files.length })
+							: te("chatSessions.changes.fileMany", {
+									count: files.length,
+								})}
 						{description ? ` ${description}` : ""}
 					</span>
 				</div>
@@ -231,7 +241,9 @@ export function ChangesPanel({
 						</div>
 					) : files.length === 0 ? (
 						<p className="px-2 py-3 text-[11px] text-muted-foreground/80">
-							No files changed {description}.
+							{te("chatSessions.changes.noFilesChanged", {
+								description,
+							})}
 						</p>
 					) : (
 						files.map((file) => (
@@ -250,7 +262,7 @@ export function ChangesPanel({
 					type="button"
 				>
 					<GitBranch className="size-3" />
-					All uncommitted changes
+					{te("chatSessions.changes.allUncommitted")}
 				</button>
 			</div>
 			<div className="flex min-w-0 flex-1 flex-col">
@@ -272,13 +284,13 @@ export function ChangesPanel({
 							</span>
 							<span className="ml-auto flex shrink-0 items-center gap-0.5">
 								<Button
-									aria-label="Copy file path"
+									aria-label={te("chatSessions.changes.copyPath")}
 									className="text-muted-foreground"
 									onClick={() =>
 										void handleCopyPath(absolutePath(selected.path))
 									}
 									size="icon-sm"
-									title="Copy file path"
+									title={te("chatSessions.changes.copyPath")}
 									variant="ghost"
 								>
 									{copied ? (
@@ -289,13 +301,13 @@ export function ChangesPanel({
 								</Button>
 								{selected.status !== "D" ? (
 									<Button
-										aria-label="Open in editor"
+										aria-label={te("chatSessions.changes.openInEditor")}
 										className="text-muted-foreground"
 										onClick={() =>
 											void handleOpenInEditor(absolutePath(selected.path))
 										}
 										size="icon-sm"
-										title="Open in editor"
+										title={te("chatSessions.changes.openInEditor")}
 										variant="ghost"
 									>
 										<ExternalLink className="size-3" />
@@ -307,7 +319,7 @@ export function ChangesPanel({
 						<span className="ml-auto" />
 					)}
 					<Button
-						aria-label="Hide changes"
+						aria-label={te("chatSessions.changes.hideChanges")}
 						className="size-6 shrink-0 text-muted-foreground"
 						onClick={onClose}
 						size="icon-sm"
@@ -318,7 +330,9 @@ export function ChangesPanel({
 				</div>
 				<div className="min-h-0 flex-1 overflow-auto">
 					{!selected ? (
-						<Placeholder>Select a file to see its changes.</Placeholder>
+						<Placeholder>
+							{te("chatSessions.changes.selectFile")}
+						</Placeholder>
 					) : selected.hunks ? (
 						<div className="flex flex-col gap-2">
 							{selected.hunks.map((hunk, index) => {
@@ -348,9 +362,9 @@ export function ChangesPanel({
 							{selectedContents.error}
 						</p>
 					) : selectedContents.binary ? (
-						<Placeholder>Binary file; no text diff to show.</Placeholder>
+						<Placeholder>{te("chatSessions.changes.binary")}</Placeholder>
 					) : selectedContents.truncated ? (
-						<Placeholder>This file is too large to show inline.</Placeholder>
+						<Placeholder>{te("chatSessions.changes.tooLarge")}</Placeholder>
 					) : (
 						<CodeDiff
 							newText={selectedContents.newText}

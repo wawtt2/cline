@@ -15,6 +15,9 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { PageFrame, PageHeader } from "../page-layout";
 import { ModelIdInput } from "./model-id-input";
+import { useLocale } from "@/contexts/locale-context";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
+import { en as settingsProvidersEn, zhCN as settingsProvidersZhCN } from "@/lib/i18n-ext/settings-providers";
 
 const CAPABILITY_OPTIONS = [
 	"streaming",
@@ -25,6 +28,14 @@ const CAPABILITY_OPTIONS = [
 ] as const;
 
 type Capability = (typeof CAPABILITY_OPTIONS)[number];
+
+const CAPABILITY_LABEL_KEYS: Record<Capability, string> = {
+	streaming: "settingsProviders.addProvider.cap.streaming",
+	tools: "settingsProviders.addProvider.cap.tools",
+	reasoning: "settingsProviders.addProvider.cap.reasoning",
+	vision: "settingsProviders.addProvider.cap.vision",
+	"prompt-cache": "settingsProviders.addProvider.cap.promptCache",
+};
 
 export interface AddProviderPayload {
 	providerId: string;
@@ -64,6 +75,8 @@ export function AddProviderContent({
 	onSave: (payload: AddProviderPayload) => Promise<void>;
 	existingProviderIds: string[];
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(settingsProvidersEn, settingsProvidersZhCN)(locale);
 	const [form, setForm] = useState<NewProviderForm>({
 		providerId: "",
 		name: "",
@@ -187,12 +200,12 @@ export function AddProviderContent({
 		<div className="flex flex-col gap-6">
 			<div className="rounded-lg border border-border p-5">
 				<h3 className="mb-4 text-sm font-semibold text-foreground">
-					OpenAI-Compatible Provider
+					{te("settingsProviders.addProvider.heading")}
 				</h3>
 				<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
 					<div>
 						<Label className="mb-2 block text-xs font-medium text-muted-foreground">
-							Provider ID
+							{te("settingsProviders.addProvider.providerId")}
 						</Label>
 						<input
 							type="text"
@@ -204,17 +217,17 @@ export function AddProviderContent({
 							className="w-full rounded-lg border border-border bg-input px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 outline-none focus:ring-1 focus:ring-ring"
 						/>
 						<p className="mt-1.5 text-xs text-muted-foreground">
-							Lowercase ID used in provider registry.
+							{te("settingsProviders.addProvider.providerIdHint")}
 						</p>
 						{duplicateProviderId ? (
 							<p className="mt-1 text-xs text-destructive">
-								This provider ID already exists.
+								{te("settingsProviders.addProvider.duplicateId")}
 							</p>
 						) : null}
 					</div>
 					<div>
 						<Label className="mb-2 block text-xs font-medium text-muted-foreground">
-							Provider Name
+							{te("settingsProviders.addProvider.providerName")}
 						</Label>
 						<input
 							type="text"
@@ -222,7 +235,7 @@ export function AddProviderContent({
 							onChange={(e) =>
 								setForm((prev) => ({ ...prev, name: e.target.value }))
 							}
-							placeholder="My Provider"
+							placeholder={te("settingsProviders.addProvider.providerNamePlaceholder")}
 							className="w-full rounded-lg border border-border bg-input px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 outline-none focus:ring-1 focus:ring-ring"
 						/>
 					</div>
@@ -231,7 +244,7 @@ export function AddProviderContent({
 
 			<div className="rounded-lg border border-border p-5">
 				<Label className="mb-2 block text-xs font-medium text-muted-foreground">
-					Base URL
+					{te("settingsProviders.addProvider.baseUrl")}
 				</Label>
 				<input
 					type="url"
@@ -246,7 +259,7 @@ export function AddProviderContent({
 
 			<div className="rounded-lg border border-border p-5">
 				<Label className="mb-2 block text-xs font-medium text-muted-foreground">
-					Model Source URL (Optional)
+					{te("settingsProviders.addProvider.modelSourceUrl")}
 				</Label>
 				<input
 					type="url"
@@ -261,25 +274,24 @@ export function AddProviderContent({
 					className="w-full rounded-lg border border-border bg-input px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 outline-none focus:ring-1 focus:ring-ring"
 				/>
 				<p className="mt-1.5 text-xs text-muted-foreground">
-					Supported JSON: OpenAI `/models` shape with a `data` array, or a
-					direct model array.
+					{te("settingsProviders.addProvider.modelSourceHint")}
 				</p>
 			</div>
 
 			<div className="rounded-lg border border-border p-5">
 				<Label className="mb-2 block text-xs font-medium text-muted-foreground">
-					Models
+					{te("settingsProviders.addProvider.models")}
 				</Label>
 				<ModelIdInput models={form.models} onChange={updateModels} />
 				<p className="mt-1.5 text-xs text-muted-foreground">
-					Add at least one model or set a Model Source URL.
+					{te("settingsProviders.addProvider.modelsHint")}
 				</p>
 			</div>
 
 			{form.models.length > 1 ? (
 				<div className="rounded-lg border border-border p-5">
 					<Label className="mb-2 block text-xs font-medium text-muted-foreground">
-						Default Model
+						{te("settingsProviders.addProvider.defaultModel")}
 					</Label>
 					<select
 						value={form.defaultModel}
@@ -299,7 +311,7 @@ export function AddProviderContent({
 
 			<div className="rounded-lg border border-border p-5">
 				<Label className="mb-2 block text-xs font-medium text-muted-foreground">
-					API Key (Optional)
+					{te("settingsProviders.addProvider.apiKeyOptional")}
 				</Label>
 				<div className="relative">
 					<input
@@ -316,7 +328,7 @@ export function AddProviderContent({
 							onClick={() => setShowApiKey(!showApiKey)}
 							variant="ghost"
 							className="rounded-md p-1 transition-colors"
-							aria-label={showApiKey ? "Hide API key" : "Show API key"}
+							aria-label={showApiKey ? te("settingsProviders.addProvider.hideApiKey") : te("settingsProviders.addProvider.showApiKey")}
 						>
 							{showApiKey ? (
 								<EyeOff className="h-4 w-4" />
@@ -328,7 +340,7 @@ export function AddProviderContent({
 							onClick={() => navigator.clipboard.writeText(form.apiKey)}
 							variant="ghost"
 							className="rounded-md p-1 transition-colors"
-							aria-label="Copy API key"
+							aria-label={te("settingsProviders.addProvider.copyApiKey")}
 						>
 							<Copy className="h-4 w-4" />
 						</Button>
@@ -338,7 +350,7 @@ export function AddProviderContent({
 
 			<div className="rounded-lg border border-border p-5">
 				<Label className="mb-3 block text-xs font-medium text-muted-foreground">
-					Capabilities
+					{te("settingsProviders.addProvider.capabilities")}
 				</Label>
 				<div className="flex flex-wrap gap-2">
 					{CAPABILITY_OPTIONS.map((cap) => (
@@ -352,7 +364,7 @@ export function AddProviderContent({
 									: "border-border bg-card text-muted-foreground hover:border-muted-foreground/50 hover:text-foreground",
 							)}
 						>
-							{cap.replace(/-/g, " ")}
+							{te(CAPABILITY_LABEL_KEYS[cap])}
 						</Button>
 					))}
 				</div>
@@ -364,7 +376,7 @@ export function AddProviderContent({
 					className="flex w-full items-center justify-between px-5 py-4 text-sm font-medium transition-colors text-foreground/40"
 					variant="ghost"
 				>
-					Advanced Settings
+					{te("settingsProviders.addProvider.advanced")}
 					<ChevronDown
 						className={cn(
 							"h-4 w-4 text-muted-foreground transition-transform",
@@ -377,7 +389,7 @@ export function AddProviderContent({
 					<div className="border-t border-border px-5 py-5 flex flex-col gap-5">
 						<div>
 							<Label className="mb-2 block text-xs font-medium text-muted-foreground">
-								Timeout (ms)
+								{te("settingsProviders.addProvider.timeoutMs")}
 							</Label>
 							<input
 								type="number"
@@ -395,7 +407,7 @@ export function AddProviderContent({
 
 						<div>
 							<Label className="mb-2 block text-xs font-medium text-muted-foreground">
-								Custom Headers
+								{te("settingsProviders.addProvider.customHeaders")}
 							</Label>
 							<div className="flex flex-col gap-2">
 								{Object.entries(form.headers).map(([key, value], idx) => (
@@ -406,20 +418,20 @@ export function AddProviderContent({
 											onChange={(e) =>
 												updateHeaderKey(key, e.target.value, idx)
 											}
-											placeholder="Header name"
+											placeholder={te("settingsProviders.addProvider.headerNamePlaceholder")}
 											className="flex-1 rounded-lg border border-border bg-input px-3 py-2 font-mono text-xs text-foreground placeholder:text-muted-foreground/50 outline-none focus:ring-1 focus:ring-ring"
 										/>
 										<input
 											type="text"
 											value={value}
 											onChange={(e) => updateHeaderValue(key, e.target.value)}
-											placeholder="Value"
+											placeholder={te("settingsProviders.addProvider.valuePlaceholder")}
 											className="flex-1 rounded-lg border border-border bg-input px-3 py-2 font-mono text-xs text-foreground placeholder:text-muted-foreground/50 outline-none focus:ring-1 focus:ring-ring"
 										/>
 										<Button
 											onClick={() => removeHeader(key)}
 											className="rounded-md p-2 text-muted-foreground hover:text-destructive transition-colors"
-											aria-label="Remove header"
+											aria-label={te("settingsProviders.addProvider.removeHeader")}
 										>
 											<Trash2 className="h-4 w-4" />
 										</Button>
@@ -430,7 +442,7 @@ export function AddProviderContent({
 									className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium hover:text-foreground transition-colors w-fit"
 								>
 									<Plus className="h-3 w-3" />
-									Add Header
+									{te("settingsProviders.addProvider.addHeader")}
 								</Button>
 							</div>
 						</div>
@@ -444,9 +456,7 @@ export function AddProviderContent({
 				<Button
 					onClick={onBack}
 					className="rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-surface-hover hover:text-foreground"
-				>
-					Cancel
-				</Button>
+				>{te("settingsProviders.addProvider.cancel")}</Button>
 				<Button
 					onClick={() => void handleSave()}
 					disabled={!canSave || saving}
@@ -457,7 +467,7 @@ export function AddProviderContent({
 							: "bg-muted cursor-not-allowed text-foreground",
 					)}
 				>
-					{saving ? "Saving..." : "Add Provider"}
+					{saving ? te("settingsProviders.addProvider.saving") : te("settingsProviders.addProvider.addProvider")}
 				</Button>
 			</div>
 		</div>
@@ -470,18 +480,16 @@ export function AddProviderContent({
 	return (
 		<PageFrame contentClassName="max-w-4xl">
 			<PageHeader
-				description="Add an OpenAI-compatible provider and choose its available models."
-				title="Add Provider"
+				description={te("settingsProviders.addProvider.pageDescription")}
+				title={te("settingsProviders.addProvider.addProvider")}
 				actions={
 					<Button
 						onClick={onBack}
 						variant="secondary"
 						className="rounded-md p-1.5"
-						aria-label="Back to providers"
+						aria-label={te("settingsProviders.addProvider.backToProviders")}
 					>
-						<ArrowLeft className="size-4" />
-						Providers
-					</Button>
+						<ArrowLeft className="size-4" />{te("settingsProviders.addProvider.providers")}</Button>
 				}
 			/>
 			{content}

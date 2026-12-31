@@ -1,5 +1,10 @@
+"use client";
+
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useLocale } from "@/contexts/locale-context";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
+import { en, zhCN } from "@/lib/i18n-ext/settings-core";
 import { PageFrame, PageHeader } from "../page-layout";
 
 export function DebugContent({
@@ -7,21 +12,22 @@ export function DebugContent({
 }: {
 	onExportDiagnostics: () => void;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	return (
 		<PageFrame>
 			<PageHeader
-				title="Debug"
-				description="Tools for troubleshooting Cline."
+				title={te("settingsCore.debugTitle")}
+				description={te("settingsCore.debugDescription")}
 			/>
 			<section className="max-w-344">
 				<div className="flex py-4 items-center justify-between gap-5 max-[720px]:flex-col max-[720px]:items-stretch max-[720px]:py-4">
 					<div className="flex flex-col gap-1">
 						<p className="text-base font-semibold text-foreground">
-							Diagnostics
+							{te("settingsCore.diagnostics")}
 						</p>
 						<p className="text-sm text-muted-foreground">
-							Export app info, recent logs, and the metadata of sessions you
-							choose as a file you can attach when reporting a problem.
+							{te("settingsCore.diagnosticsDescription")}
 						</p>
 					</div>
 					<Button
@@ -32,7 +38,7 @@ export function DebugContent({
 						variant="outline"
 					>
 						<Download className="size-3" />
-						Export…
+						{te("settingsCore.debugExport")}
 					</Button>
 				</div>
 			</section>

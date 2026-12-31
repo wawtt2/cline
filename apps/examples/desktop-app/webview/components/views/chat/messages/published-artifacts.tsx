@@ -9,6 +9,9 @@ import {
 	CarouselPrevious,
 } from "@cline/ui";
 import type { ReactNode } from "react";
+import { useLocale } from "@/contexts/locale-context";
+import { en, zhCN } from "@/lib/i18n-ext/chat-sessions";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
 import { imageAttachmentMediaType } from "@/lib/image-attachments";
 import { ArtifactDownload } from "./artifact-download";
 import { ArtifactImage } from "./artifact-image";
@@ -23,6 +26,8 @@ export function PublishedArtifacts({
 	sessionId: string;
 	reportedArtifactIds?: ReadonlySet<string>;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const images: ReactNode[] = [];
 	const otherFiles: ReactNode[] = [];
 	for (const [index, file] of files.entries()) {
@@ -72,12 +77,14 @@ export function PublishedArtifacts({
 	return (
 		<div className="min-w-0 space-y-2 py-1 text-sm">
 			{images.length > 0 && (
-				<Carousel aria-label="Published images" opts={{ loop: true }}>
+				<Carousel aria-label={te("chatSessions.published.aria")} opts={{ loop: true }}>
 					<CarouselContent>{images}</CarouselContent>
 					{images.length > 1 && (
 						<div className="mt-2 flex items-center justify-end gap-2">
 							<span className="mr-auto text-muted-foreground">
-								{images.length} images
+								{te("chatSessions.published.count", {
+									count: images.length,
+								})}
 							</span>
 							<CarouselPrevious className="rounded-md border border-border p-2 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring" />
 							<CarouselNext className="rounded-md border border-border p-2 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring" />

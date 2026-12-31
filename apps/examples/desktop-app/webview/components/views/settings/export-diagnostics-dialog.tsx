@@ -1,3 +1,5 @@
+"use client";
+
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -10,8 +12,11 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
+import { useLocale } from "@/contexts/locale-context";
 import { basenamePath, formatRelativeTime } from "@/hooks/use-session-history";
 import { toast } from "@/hooks/use-toast";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
+import { en, zhCN } from "@/lib/i18n-ext/settings-core";
 import { desktopClient } from "@/lib/desktop-client";
 import {
 	getSessionMetadataTitle,
@@ -35,6 +40,8 @@ export function ExportDiagnosticsDialog({
 	open,
 	onOpenChange,
 }: ExportDiagnosticsDialogProps) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const [sessions, setSessions] = useState<SessionHistoryItem[]>([]);
 	const [selected, setSelected] = useState<Set<string>>(new Set());
 	const [loading, setLoading] = useState(false);
@@ -89,7 +96,7 @@ export function ExportDiagnosticsDialog({
 				{ sessionIds: [...selected] },
 			);
 			toast({
-				title: "Diagnostics exported",
+				title: te("settingsCore.diagnosticsExported"),
 				description: result.path,
 			});
 			onOpenChange(false);
@@ -104,23 +111,23 @@ export function ExportDiagnosticsDialog({
 		<Dialog onOpenChange={onOpenChange} open={open}>
 			<DialogContent className="grid max-h-[min(640px,calc(100dvh-2rem))] w-[min(560px,calc(100vw-2rem))] max-w-none grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-4 sm:max-w-none">
 				<DialogHeader className="min-w-0">
-					<DialogTitle>Export diagnostics</DialogTitle>
+					<DialogTitle>{te("settingsCore.exportDiagnosticsTitle")}</DialogTitle>
 					<DialogDescription>
-						Saves a text file with app info, recent logs, and the metadata of
-						the sessions you pick. Prompts, conversation contents, and API keys
-						are never included.
+						{te("settingsCore.exportDiagnosticsDescription")}
 					</DialogDescription>
 				</DialogHeader>
 				<div className="flex min-h-0 min-w-0 flex-col gap-2">
-					<p className="text-sm font-medium text-foreground">Sessions</p>
+					<p className="text-sm font-medium text-foreground">
+						{te("settingsCore.sessions")}
+					</p>
 					{loading ? (
 						<div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
 							<Loader2 className="size-4 animate-spin" />
-							Loading sessions…
+							{te("settingsCore.loadingSessions")}
 						</div>
 					) : sessions.length === 0 ? (
 						<p className="py-6 text-sm text-muted-foreground">
-							No local sessions on this machine yet.
+							{te("settingsCore.noLocalSessions")}
 						</p>
 					) : (
 						<div className="min-h-0 overflow-y-auto rounded-md border">
@@ -168,11 +175,11 @@ export function ExportDiagnosticsDialog({
 						onClick={() => onOpenChange(false)}
 						variant="outline"
 					>
-						Cancel
+						{te("settingsCore.diagnosticsCancel")}
 					</Button>
 					<Button disabled={exporting || loading} onClick={exportBundle}>
 						{exporting ? <Loader2 className="size-4 animate-spin" /> : null}
-						Export
+						{te("settingsCore.diagnosticsExport")}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

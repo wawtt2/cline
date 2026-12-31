@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useLocale } from "@/contexts/locale-context";
 import {
 	Dialog,
 	DialogContent,
@@ -19,6 +20,8 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { desktopClient } from "@/lib/desktop-client";
+import { en, zhCN } from "@/lib/i18n-ext/chat-sessions";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
 
 type WorkspaceDirectoryListResult = {
 	environmentId: string;
@@ -47,6 +50,8 @@ export function RemoteDirectoryPicker({
 	onCancel: () => void;
 	onSelect: (path: string) => void;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(en, zhCN)(locale);
 	const normalizedHome = normalizeRemotePath(homeDir) || "/";
 	const [currentPath, setCurrentPath] = useState(normalizedHome);
 	const [requestedPath, setRequestedPath] = useState(normalizedHome);
@@ -87,12 +92,15 @@ export function RemoteDirectoryPicker({
 				if (cancelled) return;
 				if (result.environmentId !== request.environmentId) {
 					throw new Error(
-						`Directory response belongs to ${result.environmentId}, not ${request.environmentId}.`,
+						te("chatSessions.remote.wrongEnvironment", {
+							response: result.environmentId,
+							requested: request.environmentId,
+						}),
 					);
 				}
 				const canonicalPath = normalizeRemotePath(result.currentPath);
 				if (!canonicalPath) {
-					throw new Error("Remote host returned an empty directory path.");
+					throw new Error(te("chatSessions.remote.emptyPath"));
 				}
 				setCurrentPath(canonicalPath);
 				setParentPath(
@@ -127,16 +135,15 @@ export function RemoteDirectoryPicker({
 		<Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && onCancel()}>
 			<DialogContent className="gap-4 sm:max-w-xl">
 				<DialogHeader>
-					<DialogTitle>Choose remote workspace</DialogTitle>
+					<DialogTitle>{te("chatSessions.remote.title")}</DialogTitle>
 					<DialogDescription>
-						Browse directories on the connected SSH host. No local folders are
-						shown here.
+						{te("chatSessions.remote.description")}
 					</DialogDescription>
 				</DialogHeader>
 
 				<div className="flex min-w-0 items-center gap-2">
 					<Button
-						aria-label="Remote home directory"
+						aria-label={te("chatSessions.remote.home")}
 						disabled={loading || currentPath === normalizedHome}
 						onClick={() => setRequestedPath(normalizedHome)}
 						size="icon"
@@ -145,7 +152,7 @@ export function RemoteDirectoryPicker({
 						<Home />
 					</Button>
 					<Button
-						aria-label="Parent remote directory"
+						aria-label={te("chatSessions.remote.parent")}
 						disabled={loading || !canGoUp}
 						onClick={() => parentPath && setRequestedPath(parentPath)}
 						size="icon"
@@ -160,7 +167,7 @@ export function RemoteDirectoryPicker({
 						{currentPath}
 					</p>
 					<Button
-						aria-label="Refresh remote directories"
+						aria-label={te("chatSessions.remote.refresh")}
 						disabled={loading}
 						onClick={() => setReloadVersion((version) => version + 1)}
 						size="icon"
@@ -174,7 +181,7 @@ export function RemoteDirectoryPicker({
 					{loading ? (
 						<div className="flex h-52 items-center justify-center gap-2 text-sm text-muted-foreground">
 							<Loader2 className="size-4 animate-spin" />
-							Loading remote directories…
+							{te("chatSessions.remote.loading")}
 						</div>
 					) : error ? (
 						<div className="flex h-52 flex-col items-center justify-center gap-2 px-6 text-center text-sm text-destructive">
@@ -183,7 +190,7 @@ export function RemoteDirectoryPicker({
 						</div>
 					) : directories.length === 0 ? (
 						<div className="flex h-52 items-center justify-center text-sm text-muted-foreground">
-							No subdirectories
+							{te("chatSessions.remote.noSubdirectories")}
 						</div>
 					) : (
 						<div className="flex max-h-56 flex-col gap-0.5 overflow-y-auto">
@@ -207,20 +214,19 @@ export function RemoteDirectoryPicker({
 				</div>
 				{truncated && !loading && !error ? (
 					<p className="text-xs text-muted-foreground">
-						Only the first directories are shown. Open a folder to continue
-						browsing.
+						{te("chatSessions.remote.truncated")}
 					</p>
 				) : null}
 
 				<DialogFooter>
 					<Button onClick={onCancel} variant="outline">
-						Cancel
+						{te("chatSessions.remote.cancel")}
 					</Button>
 					<Button
 						disabled={loading || Boolean(error)}
 						onClick={() => onSelect(currentPath)}
 					>
-						Use this folder
+						{te("chatSessions.remote.useFolder")}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

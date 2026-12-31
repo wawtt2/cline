@@ -50,11 +50,16 @@ import type {
 import { cn } from "@/lib/utils";
 import { AudioModelBadges } from "./audio-model-badges";
 import { InUseBadge } from "./in-use-badge";
+import { useLocale } from "@/contexts/locale-context";
+import { createExtTranslate } from "@/lib/i18n-ext/shared";
+import { en as settingsProvidersEn, zhCN as settingsProvidersZhCN } from "@/lib/i18n-ext/settings-providers";
 
 // Inputs nested inside a composed bordered box (icon + input + buttons in
 // one rounded frame) must strip the Input component's own chrome — border,
 // dark-mode bg tint, shadow, focus ring — or the inner field reads as a
 // mismatched second box inside the frame.
+type ExtT = (key: string, vars?: Record<string, string | number>) => string;
+
 const EMBEDDED_INPUT_CLASS =
 	"h-7 flex-1 border-0 bg-transparent px-0 text-sm shadow-none outline-none placeholder:text-muted-foreground dark:bg-transparent focus-visible:ring-0";
 
@@ -65,16 +70,16 @@ const FAVORITE_MODELS_STORAGE_KEY = "cline.favorite-provider-models.v1";
 const FEATURED_PROVIDER_IDS = new Set(["cline", "cline-pass"]);
 
 /** Tier + feed tags rendered as small pills next to the model name. */
-function featuredBadges(model: ProviderModel): string[] {
+function featuredBadges(model: ProviderModel, t: ExtT): string[] {
 	const featured = model.featured;
 	if (!featured) {
 		return [];
 	}
 	const badges: string[] = [];
 	if (featured.tier === "recommended") {
-		badges.push("Recommended");
+		badges.push(t("settingsProviders.providerList.featuredRecommended"));
 	} else if (featured.tier === "free") {
-		badges.push("Free");
+		badges.push(t("settingsProviders.providerList.featuredFree"));
 	}
 	for (const tag of featured.tags) {
 		if (!badges.some((badge) => badge.toLowerCase() === tag.toLowerCase())) {
@@ -116,19 +121,21 @@ function writeFavoriteModels(value: Record<string, string[]>): void {
 // Shared bits
 // -----------------------------------------------------------
 
-const AUTH_KIND_LABEL: Record<ProviderAuthKind, string> = {
-	oauth: "Sign in",
-	local: "Local CLI",
-	"api-key": "API key",
+const AUTH_KIND_LABEL_KEYS: Record<ProviderAuthKind, string> = {
+	oauth: "settingsProviders.providerList.authKind.signIn",
+	local: "settingsProviders.providerList.authKind.localCli",
+	"api-key": "settingsProviders.providerList.authKind.apiKey",
 };
 
 function AuthKindHint({ kind }: { kind: ProviderAuthKind }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(settingsProvidersEn, settingsProvidersZhCN)(locale);
 	const Icon =
 		kind === "oauth" ? Globe : kind === "local" ? MonitorSmartphone : KeyRound;
 	return (
 		<span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
 			<Icon aria-hidden="true" className="size-3" />
-			{AUTH_KIND_LABEL[kind]}
+			{te(AUTH_KIND_LABEL_KEYS[kind])}
 		</span>
 	);
 }
@@ -198,6 +205,8 @@ function ProviderRow({
 	onConfigure: (id: string) => void;
 	selected: boolean;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(settingsProvidersEn, settingsProvidersZhCN)(locale);
 	const connected = isProviderConnected(provider);
 	const authKind = getProviderAuthKind(provider);
 	return (
@@ -213,9 +222,7 @@ function ProviderRow({
 				{provider.name}
 			</p>
 			{connected ? (
-				<span className="shrink-0 text-xs font-medium text-muted-foreground">
-					Configured
-				</span>
+				<span className="shrink-0 text-xs font-medium text-muted-foreground">{te("settingsProviders.providerList.configured")}</span>
 			) : (
 				<AuthKindHint kind={authKind} />
 			)}
@@ -281,6 +288,8 @@ export function ProviderListContent({
 	selectedProviderId?: string | null;
 	variant?: "page" | "panel";
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(settingsProvidersEn, settingsProvidersZhCN)(locale);
 	const [providerSearch, setProviderSearch] = useState("");
 	const [collapsedSections, setCollapsedSections] = useState<Set<string>>(
 		new Set(),
@@ -351,15 +360,13 @@ export function ProviderListContent({
 								"truncate font-semibold leading-[1.15] text-foreground",
 								isPanel ? "text-2xl" : "text-3xl",
 							)}
-						>
-							Bring your own key
-						</h1>
+						>{te("settingsProviders.providerList.bringYourOwnKey")}</h1>
 						<InUseBadge section="Providers" />
 					</div>
 					<p className="mt-3 text-base leading-6 text-muted-foreground">
 						{connectedCount === 0
-							? "Connect a provider to start using models."
-							: `${connectedCount} configured · ${providers.length} available`}
+							? te("settingsProviders.providerList.connectToStart")
+							: te("settingsProviders.providerList.configuredAvailable", { configured: connectedCount, available: providers.length })}
 					</p>
 				</div>
 				<Button
@@ -367,9 +374,7 @@ export function ProviderListContent({
 					onClick={onAddProvider}
 					type="button"
 				>
-					<PlusCircle className="size-4" />
-					Add provider
-				</Button>
+					<PlusCircle className="size-4" />{te("settingsProviders.providerList.addProvider")}</Button>
 			</div>
 
 			<div
@@ -378,18 +383,18 @@ export function ProviderListContent({
 				<div className="flex h-9 items-center gap-2 rounded border bg-background px-3">
 					<Search className="size-4 shrink-0 text-muted-foreground" />
 					<Input
-						aria-label="Search model providers"
+						aria-label={te("settingsProviders.providerList.searchProvidersAria")}
 						className={EMBEDDED_INPUT_CLASS}
 						onChange={(event) => {
 							setProviderSearch(event.target.value);
 							setCollapsedSections(new Set());
 						}}
-						placeholder="Search providers"
+						placeholder={te("settingsProviders.providerList.searchProvidersPlaceholder")}
 						value={providerSearch}
 					/>
 					{providerSearch ? (
 						<button
-							aria-label="Clear provider search"
+							aria-label={te("settingsProviders.providerList.clearSearchAria")}
 							className="grid size-5 place-items-center rounded text-muted-foreground hover:text-foreground"
 							onClick={() => setProviderSearch("")}
 							type="button"
@@ -401,7 +406,7 @@ export function ProviderListContent({
 			</div>
 
 			<section
-				aria-label="Model providers"
+				aria-label={te("settingsProviders.providerList.modelProvidersAria")}
 				className={cn(
 					"min-h-0 flex-1 overflow-y-auto overscroll-contain",
 					isPanel ? "max-w-none" : "max-w-2xl",
@@ -411,13 +416,13 @@ export function ProviderListContent({
 			>
 				{filteredProviders.length === 0 ? (
 					<div className="border-y px-2 py-6 text-base text-muted-foreground">
-						No providers match "{providerSearch.trim()}".
+						{te("settingsProviders.providerList.noProvidersMatch", { query: providerSearch.trim() })}
 					</div>
 				) : null}
 
 				{connectedProviders.length > 0 ? (
 					<ProviderSection
-						title="Configured"
+						title={te("settingsProviders.providerList.configured")}
 						expanded={!collapsedSections.has("Configured")}
 						onToggle={() => toggleSection("Configured")}
 					>
@@ -431,10 +436,10 @@ export function ProviderListContent({
 						onToggle={() => toggleSection("Popular")}
 						description={
 							connectedProviders.length === 0 && !providerSearchQuery
-								? "Sign in or add an API key to connect."
+								? te("settingsProviders.providerList.signInOrKeyHint")
 								: undefined
 						}
-						title="Popular"
+						title={te("settingsProviders.providerList.sectionPopular")}
 					>
 						{renderRows(popularProviders)}
 					</ProviderSection>
@@ -442,7 +447,7 @@ export function ProviderListContent({
 
 				{otherProviders.length > 0 ? (
 					<ProviderSection
-						title="All providers"
+						title={te("settingsProviders.providerList.sectionAllProviders")}
 						expanded={!collapsedSections.has("All providers")}
 						onToggle={() => toggleSection("All providers")}
 					>
@@ -475,6 +480,8 @@ function ConfigFieldRow({
 	onDraftChange: (value: string) => void;
 	onCommit: (value: string | boolean) => void;
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(settingsProvidersEn, settingsProvidersZhCN)(locale);
 	const valueText = fieldValueToString(value);
 	const isSecret = field.type === "password" || field.secret;
 	const providerKeyUrl = getProviderApiKeyUrl(provider);
@@ -493,7 +500,7 @@ function ConfigFieldRow({
 						onClick={() => void openExternalUrl(providerKeyUrl)}
 						type="button"
 					>
-						{provider.docLabel || `Get a ${provider.name} API key`}
+						{provider.docLabel || te("settingsProviders.providerList.getApiKey", { name: provider.name })}
 						<ExternalLink className="size-3.5" />
 					</button>
 				) : null}
@@ -513,7 +520,7 @@ function ConfigFieldRow({
 					onChange={(event) => onCommit(event.target.value)}
 					value={valueText}
 				>
-					<option value="">Not set</option>
+					<option value="">{te("settingsProviders.providerList.notSet")}</option>
 					{field.options?.map((option) => (
 						<option key={String(option.value)} value={String(option.value)}>
 							{option.label}
@@ -545,7 +552,7 @@ function ConfigFieldRow({
 					{isSecret ? (
 						<>
 							<Button
-								aria-label={shown ? "Hide secret" : "Show secret"}
+								aria-label={shown ? te("settingsProviders.providerList.hideSecret") : te("settingsProviders.providerList.showSecret")}
 								className="rounded-md p-1 text-muted-foreground hover:text-foreground "
 								onClick={onToggleShown}
 								variant="ghost"
@@ -557,7 +564,7 @@ function ConfigFieldRow({
 								)}
 							</Button>
 							<Button
-								aria-label={`Copy ${field.label}`}
+								aria-label={te("settingsProviders.providerList.copyField", { label: field.label })}
 								className="rounded-md p-1 text-muted-foreground hover:text-foreground "
 								onClick={() => navigator.clipboard.writeText(valueText)}
 								variant="ghost"
@@ -599,6 +606,8 @@ export function ProviderDetailContent({
 	onDisconnect?: () => void;
 	variant?: "page" | "panel";
 }) {
+	const { locale } = useLocale();
+	const te = createExtTranslate(settingsProvidersEn, settingsProvidersZhCN)(locale);
 	const deviceUserCode = useOAuthUserCode(oauthLoginPending);
 	const [shownSecrets, setShownSecrets] = useState<Record<string, boolean>>({});
 	const [localConfigValues, setLocalConfigValues] = useState<
@@ -816,31 +825,24 @@ export function ProviderDetailContent({
 				{oauthConnected ? (
 					<div className="flex items-center justify-between gap-4 rounded-lg border px-4 py-3">
 						<div className="min-w-0">
-							<p className="text-sm font-medium text-foreground">
-								Signed in via browser
-							</p>
+							<p className="text-sm font-medium text-foreground">{te("settingsProviders.providerList.signedInViaBrowser")}</p>
 							<p className="text-xs text-muted-foreground">
-								This provider authenticates with your account — no API key
-								needed.
+								{te("settingsProviders.providerList.oauthNoKeyNeeded")}
 							</p>
 						</div>
 					</div>
 				) : connected && apiKeyValue ? (
 					<div className="flex flex-col">
 						<div className="mb-2 flex items-center justify-between gap-4">
-							<p className="text-sm text-muted-foreground">
-								Configured with an API key.
-							</p>
+							<p className="text-sm text-muted-foreground">{te("settingsProviders.providerList.configuredWithApiKey")}</p>
 						</div>
 						{apiKeyField ? renderConfigFieldRow(apiKeyField) : null}
 					</div>
 				) : (
 					<div className="rounded-lg border px-4 py-4">
-						<p className="text-sm font-medium text-foreground">
-							Sign in to {provider.name}
-						</p>
+						<p className="text-sm font-medium text-foreground">{te("settingsProviders.providerList.signInTo", { name: provider.name })}</p>
 						<p className="mt-1 text-xs text-muted-foreground">
-							Connects through your browser. No API key needed.
+							{te("settingsProviders.providerList.connectsThroughBrowser")}
 						</p>
 						{onOAuthLogin ? (
 							<Button
@@ -855,14 +857,13 @@ export function ProviderDetailContent({
 								) : null}
 								<span>
 									{oauthLoginPending
-										? "Waiting for browser..."
-										: "Sign in with browser"}
+										? te("settingsProviders.providerList.waitingForBrowser") : te("settingsProviders.providerList.signInWithBrowser")}
 								</span>
 							</Button>
 						) : null}
 						{oauthLoginPending && deviceUserCode ? (
 							<p className="mt-3 text-xs text-muted-foreground">
-								Confirm this code in your browser:{" "}
+								{te("settingsProviders.providerList.confirmCode")}{" "}
 								<span className="font-mono font-medium text-foreground">
 									{deviceUserCode}
 								</span>
@@ -878,7 +879,7 @@ export function ProviderDetailContent({
 									type="button"
 									variant="ghost"
 								>
-									Use an API key instead
+									{te("settingsProviders.providerList.useApiKeyInstead")}
 									<ChevronDown
 										aria-hidden="true"
 										className={cn(
@@ -901,12 +902,9 @@ export function ProviderDetailContent({
 			<section className={cn("mb-8", isPanel ? "max-w-none" : "max-w-344")}>
 				<div className="flex items-center justify-between gap-4 rounded-lg border px-4 py-3">
 					<div className="min-w-0">
-						<p className="text-sm font-medium text-foreground">
-							Uses your local CLI sign-in
-						</p>
+						<p className="text-sm font-medium text-foreground">{te("settingsProviders.providerList.usesLocalCli")}</p>
 						<p className="text-xs text-muted-foreground">
-							Credentials come from the provider's own CLI on this machine — no
-							API key needed.
+							{te("settingsProviders.providerList.localCliHint")}
 						</p>
 					</div>
 					{!connected && onConnect && (
@@ -915,9 +913,7 @@ export function ProviderDetailContent({
 							onClick={onConnect}
 							size="sm"
 							type="button"
-						>
-							Connect
-						</Button>
+						>{te("settingsProviders.providerList.connect")}</Button>
 					)}
 				</div>
 			</section>
@@ -931,9 +927,7 @@ export function ProviderDetailContent({
 				{!connected ? (
 					<div className="mt-4 flex items-center justify-between gap-4">
 						<p className="text-xs text-muted-foreground">
-							Saving an API key configures this provider automatically. Use
-							Connect if it reads credentials from your environment or a local
-							endpoint.
+							{te("settingsProviders.providerList.savingApiKeyHint")}
 						</p>
 						{onConnect ? (
 							<Button
@@ -942,9 +936,7 @@ export function ProviderDetailContent({
 								size="sm"
 								type="button"
 								variant="outline"
-							>
-								Connect
-							</Button>
+							>{te("settingsProviders.providerList.connect")}</Button>
 						) : null}
 					</div>
 				) : null}
@@ -963,7 +955,7 @@ export function ProviderDetailContent({
 				<div className="mb-8 flex items-center gap-3">
 					{isPanel ? null : (
 						<Button
-							aria-label="Back to providers"
+							aria-label={te("settingsProviders.providerList.backToProviders")}
 							className="rounded-md p-1.5 text-muted-foreground hover:bg-surface-hover hover:text-foreground "
 							onClick={onBack}
 							variant="ghost"
@@ -982,13 +974,11 @@ export function ProviderDetailContent({
 								{provider.name}
 							</h1>
 							<span className="inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-								{connected ? "Configured" : "Not configured"}
+								{connected ? te("settingsProviders.providerList.configured") : te("settingsProviders.providerList.notConfigured")}
 							</span>
 						</div>
 						{connected && authKind !== "oauth" && authKind !== "local" ? (
-							<p className="mt-2 text-xs text-muted-foreground">
-								Changes to the fields below are saved automatically.
-							</p>
+							<p className="mt-2 text-xs text-muted-foreground">{te("settingsProviders.providerList.changesSavedAutomatically")}</p>
 						) : null}
 					</div>
 					{connected && onDisconnect ? (
@@ -1000,8 +990,7 @@ export function ProviderDetailContent({
 							variant="outline"
 						>
 							{authKind === "oauth" && oauthConnected
-								? "Sign out"
-								: "Disconnect"}
+								? te("settingsProviders.providerList.signOut") : te("settingsProviders.providerList.disconnect")}
 						</Button>
 					) : null}
 				</div>
@@ -1019,11 +1008,9 @@ export function ProviderDetailContent({
 			>
 				<div className="flex h-12 shrink-0 items-center justify-between bg-muted/40 px-4">
 					<div className="flex items-center gap-1">
-						<h2 className="mr-1 text-lg font-medium text-muted-foreground">
-							Models
-						</h2>
+						<h2 className="mr-1 text-lg font-medium text-muted-foreground">{te("settingsProviders.providerList.models")}</h2>
 						<Button
-							aria-label="Refresh models"
+							aria-label={te("settingsProviders.providerList.refreshModelsAria")}
 							className="size-4 rounded-none p-0 text-muted-foreground transition-colors hover:bg-transparent hover:text-foreground"
 							disabled={modelsLoading}
 							onClick={onLoadModels}
@@ -1036,7 +1023,7 @@ export function ProviderDetailContent({
 					</div>
 					{onUpdateModels ? (
 						<Button
-							aria-label="Add model"
+							aria-label={te("settingsProviders.providerList.addModelAria")}
 							className="size-4 rounded-none p-0 text-muted-foreground transition-colors hover:bg-transparent hover:text-foreground"
 							disabled={modelsLoading}
 							onClick={() =>
@@ -1051,7 +1038,7 @@ export function ProviderDetailContent({
 				{isAddingModel ? (
 					<div className="flex shrink-0 items-center gap-2 border-t px-4 py-3">
 						<Input
-							aria-label="New model ID"
+							aria-label={te("settingsProviders.providerList.newModelIdAria")}
 							autoFocus
 							className="h-9 flex-1 font-mono"
 							onChange={(event) =>
@@ -1064,19 +1051,15 @@ export function ProviderDetailContent({
 								if (event.key === "Enter") addModel();
 								if (event.key === "Escape") setAddModelState(null);
 							}}
-							placeholder="Model ID"
+							placeholder={te("settingsProviders.providerList.modelIdPlaceholder")}
 							value={newModelId}
 						/>
-						<Button disabled={!newModelId.trim()} onClick={addModel} size="sm">
-							Add
-						</Button>
+						<Button disabled={!newModelId.trim()} onClick={addModel} size="sm">{te("settingsProviders.providerList.add")}</Button>
 						<Button
 							onClick={() => setAddModelState(null)}
 							size="sm"
 							variant="ghost"
-						>
-							Cancel
-						</Button>
+						>{te("settingsProviders.providerList.cancel")}</Button>
 					</div>
 				) : null}
 
@@ -1092,7 +1075,7 @@ export function ProviderDetailContent({
 						<div className="mx-4 mt-4 flex h-9 shrink-0 items-center gap-2 rounded border bg-background px-3">
 							<Search className="size-4 shrink-0 text-muted-foreground" />
 							<Input
-								aria-label="Search models"
+								aria-label={te("settingsProviders.providerList.searchModelsAria")}
 								className={EMBEDDED_INPUT_CLASS}
 								onChange={(event) =>
 									setModelSearchState({
@@ -1100,14 +1083,14 @@ export function ProviderDetailContent({
 										value: event.target.value,
 									})
 								}
-								placeholder="Search models by name or ID"
+								placeholder={te("settingsProviders.providerList.searchModelsPlaceholder")}
 								spellCheck={false}
 								value={modelSearch}
 							/>
 						</div>
 						{filteredModelList.length > 0 ? (
 							<section
-								aria-label="Models"
+								aria-label={te("settingsProviders.providerList.modelsAria")}
 								className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t"
 								// biome-ignore lint/a11y/noNoninteractiveTabindex: Allow keyboard scrolling of the model list.
 								tabIndex={0}
@@ -1120,7 +1103,7 @@ export function ProviderDetailContent({
 										<div className="min-w-0 flex-1 font-mono">
 											<div className="flex min-w-0 items-center gap-1.5 px-1 text-sm text-foreground">
 												<span className="truncate">{model.name}</span>
-												{featuredBadges(model).map((badge) => (
+												{featuredBadges(model, te).map((badge) => (
 													<span
 														className="inline-flex shrink-0 items-center rounded bg-surface-hover px-1 py-px font-sans text-[0.625rem] font-medium uppercase tracking-wide text-muted-foreground"
 														key={badge}
@@ -1131,9 +1114,9 @@ export function ProviderDetailContent({
 												{/* Capability icons */}
 												{model.supportsAttachments && (
 													<span
-														aria-label="File support"
+														aria-label={te("settingsProviders.providerList.fileSupport")}
 														role="img"
-														title="File support"
+														title={te("settingsProviders.providerList.fileSupport")}
 													>
 														<FileIcon
 															aria-hidden="true"
@@ -1143,9 +1126,9 @@ export function ProviderDetailContent({
 												)}
 												{model.supportsVision && (
 													<span
-														aria-label="Image support"
+														aria-label={te("settingsProviders.providerList.imageSupport")}
 														role="img"
-														title="Image support"
+														title={te("settingsProviders.providerList.imageSupport")}
 													>
 														<ImageIcon
 															aria-hidden="true"
@@ -1158,9 +1141,9 @@ export function ProviderDetailContent({
 													model.operation !== "transcription" &&
 													model.operation !== "realtime" && (
 														<span
-															aria-label="Audio support"
+															aria-label={te("settingsProviders.providerList.audioSupport")}
 															role="img"
-															title="Audio support"
+															title={te("settingsProviders.providerList.audioSupport")}
 														>
 															<Mic
 																aria-hidden="true"
@@ -1170,9 +1153,9 @@ export function ProviderDetailContent({
 													)}
 												{model.supportsReasoning && (
 													<span
-														aria-label="Reasoning support"
+														aria-label={te("settingsProviders.providerList.reasoningSupport")}
 														role="img"
-														title="Reasoning support"
+														title={te("settingsProviders.providerList.reasoningSupport")}
 													>
 														<Brain
 															aria-hidden="true"
@@ -1187,18 +1170,16 @@ export function ProviderDetailContent({
 												</p>
 											) : null}
 											<button
-												aria-label={`Copy model ID ${model.id}`}
+												aria-label={te("settingsProviders.providerList.copyModelIdAria", { id: model.id })}
 												className="mt-1 flex max-w-full items-center gap-1.5 px-1 text-left text-xs text-muted-foreground  hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 												onClick={() => copyModelId(model.id)}
-												title="Copy model ID"
+												title={te("settingsProviders.providerList.copyModelIdTitle")}
 												type="button"
 											>
 												<span className="min-w-0 truncate">{model.id}</span>
 												<Copy className="size-3 shrink-0" />
 												{copiedModelId === model.id ? (
-													<span className="shrink-0 text-foreground">
-														Copied
-													</span>
+													<span className="shrink-0 text-foreground">{te("settingsProviders.providerList.copied")}</span>
 												) : null}
 											</button>
 										</div>
@@ -1206,8 +1187,8 @@ export function ProviderDetailContent({
 										<Button
 											aria-label={
 												favoriteModelIds.has(model.id)
-													? `Unfavorite ${model.name}`
-													: `Favorite ${model.name}`
+													? te("settingsProviders.providerList.unfavorite", { name: model.name })
+													: te("settingsProviders.providerList.favorite", { name: model.name })
 											}
 											className={cn(
 												"ml-auto shrink-0 rounded-md p-1.5 transition-colors hover:bg-surface-hover hover:text-foreground",
@@ -1231,7 +1212,7 @@ export function ProviderDetailContent({
 						) : (
 							<div className="rounded-lg border border-border px-4 py-8 text-center">
 								<p className="text-sm text-muted-foreground">
-									No models match "{modelSearch.trim()}".
+									{te("settingsProviders.providerList.noModelsMatch", { query: modelSearch.trim() })}
 								</p>
 							</div>
 						)}
@@ -1240,8 +1221,7 @@ export function ProviderDetailContent({
 					<div className="rounded-lg border border-border px-4 py-8 text-center">
 						<p className="text-sm text-muted-foreground">
 							{modelsLoading
-								? "Loading models..."
-								: "No models available. Click refresh to load models."}
+								? te("settingsProviders.providerList.loadingModels") : te("settingsProviders.providerList.noModelsAvailable")}
 						</p>
 					</div>
 				)}
